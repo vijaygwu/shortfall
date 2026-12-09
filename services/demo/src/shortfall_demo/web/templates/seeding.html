@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Getting ready{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>The demo is being seeded</h1>
+  <p>We're generating made-up customers and their transactions{% if clock %} (demo date {{ clock.today | day }}){% endif %}. This usually takes a minute or two.</p>
+  <p class="muted">Refresh this page in a little while.</p>
+</section>
+{% endblock %}
