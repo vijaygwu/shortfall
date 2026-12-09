@@ -81,8 +81,10 @@ class _Account:
         return rid
 
     def alnum(self, n: int) -> str:
-        chars = list(string.ascii_uppercase + string.digits)
-        return "".join(self.rng.choice(chars, size=n))
+        """A bank-style reference code: letters and digits, always at least one digit."""
+        chars = list(self.rng.choice(list(string.ascii_uppercase + string.digits), size=n))
+        chars[int(self.rng.integers(0, n))] = str(self.rng.integers(0, 10))
+        return "".join(chars)
 
     def digits(self, n: int) -> str:
         return "".join(str(d) for d in self.rng.integers(0, 10, size=n))
