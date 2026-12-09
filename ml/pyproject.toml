@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shortfall-ml"
+version = "0.1.0"
+description = "Shortfall forecasting for people with irregular income (Stage A)"
+requires-python = ">=3.9"
+dependencies = [
+  "numpy>=1.26,<2.1",
+  "pandas>=2.2,<2.3",
+  "statsmodels>=0.14,<0.15",
+  "matplotlib>=3.8,<3.10",
+  "pyyaml>=6,<7",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "jupyter",
+  "nbconvert",
+  "nbformat",
+  "ipykernel",
+  "nbstripout",
+  "pre-commit",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
