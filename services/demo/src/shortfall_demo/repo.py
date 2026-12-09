@@ -15,6 +15,13 @@ def today(engine: Engine) -> dt.date | None:
         return c.execute(select(demo_clock.c.today).where(demo_clock.c.id == 1)).scalar()
 
 
+def clock_state(engine: Engine) -> dict[str, Any] | None:
+    """The demo clock row (today, first_day, last_day, updated_at), or None before seeding."""
+    with engine.connect() as c:
+        r = c.execute(select(demo_clock).where(demo_clock.c.id == 1)).mappings().first()
+        return dict(r) if r else None
+
+
 def list_customers(engine: Engine) -> list[dict[str, Any]]:
     """Customers with current balance and latest alert, for the picker."""
     t = today(engine)
