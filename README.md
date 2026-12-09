@@ -30,7 +30,7 @@ Later stages add `services/`, `app/` and `infra/` when they start
 ## Setup
 
 ```bash
-python3 -m venv ml/.venv
+python3.12 -m venv ml/.venv    # needs Python 3.12+ (brew install python@3.12)
 ml/.venv/bin/pip install -e "ml[dev]"
 ml/.venv/bin/pre-commit install
 ```
