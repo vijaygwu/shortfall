@@ -1,0 +1,37 @@
+# Stage A in containers. data/ stays on this machine and is mounted, never built in.
+#
+#   docker compose build
+#   docker compose run --rm test                                   # unit tests
+#   docker compose run --rm app python -m shortfall_ml.data.importers data/participants/export.csv --participant p01
+#   docker compose run --rm app python -m shortfall_ml.run --participant p01 --save
+#   docker compose up jupyter                                      # http://127.0.0.1:8888 (token in the log)
+
+x-stage-a: &stage-a
+  build: .
+  image: shortfall:stage-a
+  volumes:
+    - ./data:/app/data
+
+services:
+  # Imports and forecasts touch participant data: no network at all.
+  app:
+    <<: *stage-a
+    network_mode: none
+    command: ["python", "-m", "shortfall_ml.run", "--help"]
+
+  test:
+    <<: *stage-a
+    network_mode: none
+    command: ["python", "-m", "pytest", "ml/tests", "-q"]
+
+  # Notebook server, reachable only from this machine. Notebook edits are saved back
+  # to ml/notebooks/ through the mount.
+  jupyter:
+    <<: *stage-a
+    volumes:
+      - ./data:/app/data
+      - ./ml/notebooks:/app/ml/notebooks
+    ports:
+      - "127.0.0.1:8888:8888"
+    working_dir: /app/ml/notebooks
+    command: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser"]

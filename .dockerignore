@@ -1,0 +1,26 @@
+# Participant and synthetic data never go into an image: data/ is mounted at run time.
+data/
+**/*.csv
+**/*.parquet
+**/*.xlsx
+**/*.ofx
+**/*.qfx
+
+# Local environments, caches and build output
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+ml/notebooks/output/
+
+# Repository metadata and secrets
+.git/
+.github/
+.env
+.env.*
+**/*.pem
+**/*.key
+secrets/
+.DS_Store
