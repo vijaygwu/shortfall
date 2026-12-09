@@ -1,0 +1,42 @@
+import pandas as pd
+
+from shortfall_ml.clean import add_merchant
+from shortfall_ml.data import daily_balances, validate_accounts, validate_transactions
+from shortfall_ml.forecast import simulate_forecast
+from shortfall_ml.messages import weekly_message
+from shortfall_ml.recurring import detect_recurring
+from shortfall_ml.risk import alerts
+
+
+def _toy(opening, as_of):
+    """Rent $900 on the 1st, pay $900 on the 15th; balance dips by $900 each 1st-15th."""
+    rows = [("a", f"2026-0{m}-01", -900.0, "RENT PAYMENT") for m in range(6, 10)]
+    rows += [("a", f"2026-0{m}-15", 900.0, "ACME PAYROLL") for m in range(6, 10)]
+    tx = add_merchant(validate_transactions(pd.DataFrame(rows, columns=["account_id", "date", "amount", "description"])))
+    ac = validate_accounts(pd.DataFrame({"account_id": ["a"], "opening_balance": [opening]}))
+    bal = daily_balances(tx, ac, end="2026-09-30")
+    as_of = pd.Timestamp(as_of)
+    r = simulate_forecast(tx, bal, as_of, n_sims=50)
+    return r, alerts(r, threshold=0.5).loc["a"], detect_recurring(tx[tx["date"] <= as_of])
+
+
+def test_message_warns_before_a_shortfall_this_week():
+    r, row, streams = _toy(opening=500.0, as_of="2026-08-28")   # rent lands on day 4
+    msg = weekly_message("a", r, row, streams)
+    assert "Rent Payment $900 (Tue Sep 1)" in msg
+    assert "Next expected pay: about $900 from Acme Payroll on Tue Sep 15" in msg
+    assert "you may come up short around Tue Sep 1" in msg
+    assert "about $400 of everyday spending until Tue Sep 15" in msg
+
+
+def test_message_warns_about_next_week_too():
+    r, row, streams = _toy(opening=500.0, as_of="2026-08-24")   # rent lands on day 8
+    assert not row["alert"] and row["alert_14"]
+    msg = weekly_message("a", r, row, streams)
+    assert "you may come up short around Tue Sep 1" in msg and "on track" not in msg
+
+
+def test_message_reassures_when_on_track():
+    r, row, streams = _toy(opening=3000.0, as_of="2026-08-28")
+    msg = weekly_message("a", r, row, streams)
+    assert "You look on track" in msg and "Heads up" not in msg
