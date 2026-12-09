@@ -23,11 +23,12 @@ shortfall a week ahead, before asking 20 real people for their bank exports.
 ## Result (synthetic data)
 | Model | Mean absolute error | Caught 7 days ahead | False alarms / user / month | P10–P90 coverage |
 |---|---|---|---|---|
-| Simulation | $295 | 93% | 0.38 | 0.71 |
+| Simulation | $291 | 95% | 0.72 | 0.81 |
 | ETS | $595 | 73% | 0.93 | 0.78 |
 | Repeat last week | $1,132 | 22% | 0.41 | 0.00 |
 
 ## Open issues
-- P10–P90 coverage is below the 80% target.
+- P10–P90 coverage was 0.71, below the 80% target. Fix 1 raised it to 0.81 (false alarms
+  went from 0.38 to 0.72). See `ml-forecast-range.md`.
 - Error for freelancers is high ($814).
 - The importer has not yet been tested on a real bank export.

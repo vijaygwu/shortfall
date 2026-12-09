@@ -32,7 +32,7 @@ from shortfall_ml.clean import add_merchant
 from shortfall_ml.data import daily_balances, daily_net_flow
 from shortfall_ml.data.synth import SynthConfig, generate
 from shortfall_ml.eval import alert_metrics, run_backtest
-from shortfall_ml.forecast import simulate_forecast
+from shortfall_ml.forecast import fit_range_scale, simulate_forecast
 from shortfall_ml.messages import weekly_message
 from shortfall_ml.recurring import detect_recurring
 from shortfall_ml.risk import alerts as make_alerts
@@ -196,6 +196,8 @@ def refresh(engine: Engine) -> dict[str, Any] | None:
     by_acct_txns = dict(tuple(txns.groupby("account_id", sort=False)))
     by_acct_streams = dict(tuple(streams.groupby("account_id", sort=False)))
     empty_streams = streams.iloc[0:0]
+    # One range calibration for everyone, fitted on past dates whose outcomes are visible.
+    scale = fit_range_scale(txns, balances, as_of)
 
     f_rows, a_rows, r_rows = [], [], []
     for cid in accounts["account_id"]:
@@ -204,7 +206,8 @@ def refresh(engine: Engine) -> dict[str, Any] | None:
             continue
         st = by_acct_streams.get(cid, empty_streams)
         result = simulate_forecast(tx, balances[[cid]], as_of, horizon=HORIZON, n_sims=N_SIMS,
-                                   seed=_customer_seed(cid), streams=st)
+                                   seed=_customer_seed(cid), streams=st, pool_txns=txns,
+                                   spread_scale=scale)
         row = make_alerts(result, threshold=THRESHOLD).loc[cid]
         msg = weekly_message(cid, result, row, st)
         for d in result.dates:
