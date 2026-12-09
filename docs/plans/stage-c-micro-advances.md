@@ -1287,9 +1287,11 @@ Each decision names the step that needs it.
 - [ ] **8.** Exploration (7.5): the 10% refusal slice, which goes beyond U4; one step up for
   up to 5% of users; the daily budget. `cross-ml-platform.md` lists the same decision; 0%
   is allowed. Needed by step 12.
-- [ ] **9.** Unpaid amounts (section 5): no late fees, interest, rollovers or fee for a
+- [x] **9.** Unpaid amounts (section 5): no late fees, interest, rollovers or fee for a
   failed pull; at most 2 retries; no blind pull; write-off at day 60. The memo says only
-  "never compounding"; the rest is this plan's rule, proposed here. Needed by step 13.
+  "never compounding"; the rest is this plan's rule. **Decided 2026-12-09:** as written. The
+  no-fees rule has no exceptions: it covers rollovers and failed pulls as well as late
+  fees and interest. Needed by step 13.
 - [ ] **10.** The demo's phase 2 shows Stage C's ledger and builds none of its own. May it
   deliver steps 6, 7a and 7b before Stage C's gate? Needed before that phase starts.
 - [ ] **11.** A second reviewer for ledger, payments and compliance paths: who. Needed

@@ -168,10 +168,11 @@ read. An empty answer is an open question.
      phone carriers, utilities, insurers, streaming services, retailers and a gym chain.
    - The car-loan bill in `_bills()` names two lenders that are banks.
    - `data/synth.py` also writes descriptions that name a bank-owned payment network
-     (transfers in, and one of three rent descriptions), and `STRIPE TRANSFER`,
-     `SQ *TACO TRUCK` and `APPLE.COM/BILL`.
-   - `data/scenarios.py` writes `WESTLAKE AUTO FIN PMT` and `MERCY HEALTH PAYMENT PLAN`, and
-     its `bnpl` scenario names three real pay-later providers.
+     (transfers in, and one of three rent descriptions), a payment processor's payout, a
+     card reader's merchant line and an app store's bill.
+   - `data/scenarios.py` writes an auto lender's payment and a hospital's payment plan, each
+     under a real company's name, and its `bnpl` scenario names three real pay-later
+     providers.
 2. **Real banks named as export layouts.** `data/importers.py` and the root README name six
    real banks and apps. They are file formats, and decision 0003 keeps the importer.
 3. **Demo names can match real people by chance.** Nothing else about a demo customer is
@@ -486,7 +487,11 @@ row is in [cross-ml-platform.md](cross-ml-platform.md) (ML-S5; its decision 9).
   any case, before any Stage A dataset id exists (Stage A plan, step 1b and decision 11).
   For the rest: keep, replace every financial brand, or replace them all (proposed: one of
   the last two, before a public domain is attached). The Stage B plan's decision 16 and
-  the Stage D plan's decision 14 are the same question. Due 2026-12-10.
+  the Stage D plan's decision 14 are the same question. **Partly decided 2026-12-09:** this
+  plan describes those names and does not quote them, and the five strings named in
+  finding 1 (the processor, card reader, app store, auto lender and hospital) are replaced
+  with invented ones in the Stage A plan's step 1b, with the lender names, under version
+  1.2.0. The wider choice is still open. Due 2026-12-10.
 - [ ] **2.** Export layouts: keep the bank names as format labels in the importer's existing
   code and tests, with no screen showing them (proposed), or rename them there too. The
   Stage A plan's export writers do not wait for the answer: everything that plan adds uses

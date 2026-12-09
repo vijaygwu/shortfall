@@ -1025,7 +1025,9 @@ cite them; 17 is new.
 - [ ] **3.** The gate numbers and test rules in section 2: the 14 launch criteria; the 15
   lines; 20,000 training, 5,000 tuning and 3 × 5,000 held-out customers, each held-out
   population run with and without breaks; 400 events behind every rate; the sealed pack; one
-  4-week retry; the defect rule; a run budget of about 65 machine-hours.
+  4-week retry; the defect rule; a run budget of about 65 machine-hours. **Line 2, decided
+  2026-12-09:** PR-AUC is compared with the request-fields model only; the rules alone give
+  no probability and are read on recall and dollars. The rest of this decision is open.
 - [ ] **4.** The review date: day 0 plus 14 weeks, written into section 2 on day 0. And four
   agents working at once.
 - [ ] **5.** The simulator assumptions for `sim-v2` (7.1 and section 9), and that you

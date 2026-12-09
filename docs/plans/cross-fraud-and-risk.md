@@ -174,7 +174,7 @@ Railway. The threats are to the deployed demo, its secrets and its build.
 | # | Threat | Control today | Simplest next step | Upgrade when | Owner | By when |
 |---|---|---|---|---|---|---|
 | FR-A1 | A secret reaches git, a log or CI | The guard's 3 patterns; `.gitignore`; `preserve()` in the Railway config | Turn on the code host's secret scanning and push protection, if the plan offers them (open). Add a guard pattern for each new key format on the day the key is created. From Stage B, secrets live only in the host's secret store, never in logs. CI holds no paid key. It holds one deploy key, the repository secret `RAILWAY_TOKEN`, and only while the Railway workflow is on (FR-A2) | A secret is found in history: rotate it within 1 hour; rotation, not history rewriting, is the fix. A key format the guard cannot match: a general secret scanner in CI | You: the settings. Agent: each pattern | Settings: 2026-12-22. A pattern: the day its key is created |
-| FR-A2 | Deploy access is stolen and the demo is replaced | The Railway workflow is off; no token is in the repo | Step 2: a project token scoped to this one project, stored only as a repository secret. No agent ever holds it. Two-factor sign-in on your GitHub and Railway accounts. `railway-config.yml` reads that secret only while the repository variable `RAILWAY_IAC_ENABLED` is "true". Its plan job then runs on a pull request before your review, and a branch of this repository that edits a workflow can read a repository secret before review too. So the secret is stored, and the variable set, only after FR-A3's pins are merged and decision 2 is answered | A second person or service needs to deploy: one token each | You | Two-factor: 2026-12-10. The token: before the workflow is turned on |
+| FR-A2 | Deploy access is stolen and the demo is replaced | The Railway workflow is off; no token is in the repo | Step 2: a project token scoped to this one project, stored only as a repository secret. No agent ever holds it. Two-factor sign-in on your GitHub and Railway accounts. `railway-config.yml` reads that secret only while the repository variable `RAILWAY_IAC_ENABLED` is "true". Its plan job then runs on a pull request before your review, and a branch of this repository that edits a workflow can read a repository secret before review too. So the secret is stored, and the variable set, only after FR-A3's pins are merged and the workflow runs only after merge, behind your approval (decision 2, decided) | A second person or service needs to deploy: one token each | You | Two-factor: 2026-12-10. The token: before the workflow is turned on |
 | FR-A3 | A poisoned dependency, action or base image | Version ranges; `--ignore-scripts` for npm | Step 1: lock files with hashes for pip and npm, actions pinned by commit, base images pinned by digest, automated update pull requests | Before any paid key or deploy token can be reached from CI | Agent | 2026-12-19, the Stage A freeze |
 | FR-A4 | The demo password is guessed or passed on | The login limiter; the start-up check on secrets | Step 3: start-up refuses a password under 16 characters. You set a random one and change it after each showing (proposed) | More than about 10 viewers at once, or one viewer must be cut off: per-viewer access (FR-B3) | Agent: the check. You: the password | Before the demo's deploy step |
 | FR-A5 | Public endpoints are abused: `/login`, `/healthz` and `/static/` answer anyone, and `/healthz` queries the database on each call | The login limiter | Step 4: a spend limit on the hosting account and a rate limit at the host's edge, if the host offers them (open). Otherwise a small in-process limit on `/healthz` | Logs show over 1,000 requests an hour from people not logged in (proposed) | Me reads the host's documents; agent builds the fallback | Before the demo's deploy step |
@@ -263,8 +263,8 @@ decision 8 sets the monthly ceiling.
 | Failed sign-ins | 5 per 300 seconds, per account and per address (Stage B plan, threat B3, as read) | The demo's limiter, now per account |
 | Rows per page | 100 at most | No route returns a whole table. The demo's customer page shows 25 |
 | LLM calls a day from the message job | 1,000 | Estimate: weekly summaries for 450 live customers on one day, with one retry each, are 900 |
-| LLM calls a day from suite and audit runs | 3,000, counted apart | Estimate: one 2,000-message audit and one 600-call suite run are 2,600 |
-| LLM calls a month | 10,000 | Estimate: 2,300 messages with one retry each (4,600), one audit (2,000) and five suite runs (3,000) are 9,600 |
+| LLM calls a day from suite runs | 1,000, counted apart | Estimate: one 600-call suite run with retries. No step runs a separate audit, so none is budgeted (decision 12) |
+| LLM calls a month | 8,000 | Estimate: 2,300 messages with one retry each (4,600) and five suite runs (3,000) are 7,600 |
 
 ## Stage C
 
@@ -483,11 +483,14 @@ its decision 11). FR-A7 and FR-B12 are this file's controls for the first.
 
 - [ ] **1.** Confirm two-factor sign-in on your GitHub and Railway accounts, and that `main`
   requires your review and passing CI. Due 2026-12-10 (the Stage A plan's decision 9).
-- [ ] **2.** A standing rule: no agent holds the Railway token or a vendor key. And whether
+- [x] **2.** A standing rule: no agent holds the Railway token or a vendor key. And whether
   the Railway workflow is ever turned on, since its plan job puts the token in reach of a
-  pull request before your review (FR-A2). Proposed: it stays off and config is applied by
-  hand, unless the secret can sit behind an approval only you give (the Stage B plan's
-  section 12 asks the same, by its day 28).
+  pull request before your review (FR-A2). **Decided 2026-12-09:** the rule stands, and the
+  workflow stays off until there is something to deploy. When it is turned on, it runs only
+  after a merge to `main`, from a protected environment that holds the token and needs your
+  approval for each deploy. No pull-request job, and so no branch, ever reads the token.
+  Changing `railway-config.yml` to that shape is a step of its own, before
+  `RAILWAY_IAC_ENABLED` is set.
 - [ ] **3.** Lock files, actions pinned by commit and images pinned by digest, now (FR-A3;
   step 1, by 2026-12-19).
 - [ ] **4.** The demo password: 16 or more random characters, changed after each showing.
@@ -505,9 +508,11 @@ its decision 11). FR-A7 and FR-B12 are this file's controls for the first.
 - [ ] **11.** Attacks just under each rule (persona rule 7): one variant per numbered rule
   in the open sets and in each sealed pack. It makes the packs larger than the Stage C and
   Stage D plans propose today. Due before each plan's simulator freeze.
-- [ ] **12.** The limits for FR-B15 and FR-B13: 60 and 600 requests a minute, 100 rows a
-  page, 1,000 and 3,000 LLM calls a day, 10,000 a month. Due before the Stage B plan's
-  sign-in step; the monthly ceiling is shared with that plan's decision 8.
+- [x] **12.** The limits for FR-B15 and FR-B13: 60 and 600 requests a minute, 100 rows a
+  page, 1,000 and 1,000 LLM calls a day, 8,000 a month. **Decided 2026-12-09:** confirmed,
+  with the 2,000-call audit dropped, since no step makes it (it was 3,000 a day and 10,000
+  a month). A step that adds an audit brings its own budget. The monthly ceiling is shared
+  with the Stage B plan's decision 8.
 - [ ] **13.** Security reviews: who runs each one, as in the table under "Who reviews, and
   when". Me runs Stage A's. In Stages C and D me follows an agent that wrote none of the
   code under review. In Stage B that agent runs the review and me fixes what it finds (its

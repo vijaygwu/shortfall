@@ -768,8 +768,9 @@ before the holidays: decisions 1, 2, 3, 5 and 7. The rest by the day shown.
   `services/demo` after the gate.
 - [ ] **8.** LLM: the provider and model, whose price, speed, limits and terms are not
   known (the platform plan's decision 12); whether an outside LLM API is allowed under
-  requirements section 7 (the compliance plan's decision 14); a monthly ceiling (the fraud
-  plan proposes 10,000 calls). Day 35. No answer means the no-LLM branch (section 2).
+  requirements section 7 (the compliance plan's decision 14). The ceilings are decided
+  (2026-12-09, the fraud plan's decision 12): 1,000 calls a day from the message job, 1,000
+  from suite runs, 8,000 a month. Day 35. No answer means the no-LLM branch (section 2).
 - [ ] **9.** Cohort sizes and the user-month rule: 300 live, 2,000 × 12 months in the replay
   (section 6). Day 14.
 - [ ] **10.** Realism targets: the public statistics, their sources and ranges. Day 14.

@@ -693,7 +693,7 @@ You review every pull request (`.github/CODEOWNERS` names one owner).
 | # | Step | Owner (me / agent / you) | Size (S/M/L) | Depends on |
 |---|---|---|---|---|
 | 1a | **Gate report and its script.** `eval/scenarios.py` gets the flags, rows and counts listed below. `ml/scripts/acceptance_table.py` runs it on the eight development seeds, by the recipe in 7.3. Done when the script reproduces Table A and control coverage by income type (7.3) from `db47bf4`'s forecast code: counts equal, rates to the printed digit | agent | M | — |
-| 1b | **Dataset id.** In `data/synth.py`: a version string and a `manifest.json` writer (ML-A1); a CI test that compares a checksum of 30 generated accounts with a committed value (ML-S13); the two lender names in the car-loan bill replaced with invented ones. Done when Table A is unchanged after the rename. Notes below | agent | S | 1a |
+| 1b | **Dataset id.** In `data/synth.py`: a version string and a `manifest.json` writer (ML-A1); a CI test that compares a checksum of 30 generated accounts with a committed value (ML-S13); the two lender names in the car-loan bill, and the five strings in cross-compliance.md's CO-A6 finding 1, replaced with invented ones. Done when Table A is unchanged after the rename. Notes below | agent | S | 1a |
 | 2 | **Export writers** (ML-S2). `data/exporters.py`: one writer per layout the importer reads, `L1`–`L7`, full and partial files. No bank name in a header, file name, test or record; the account-number column that one layout has is written empty. Test: 60 generated accounts × 7 layouts come back equal to the cent. Files go to a temp folder | agent | M | — |
 | 3 | **The report and the message follow the one rule.** `eval/scenarios.py` scores `DEFAULT_THRESHOLD` and stops picking its own; what the control group would have chosen is printed as a check. The message warns on the 7-day chance only and shows the 14-day chance as a line (decision 3). The constant's comment already says every report uses it; this step makes that true | agent | S | 1a |
 | 4 | **Forecast record and dataset id.** `run.py --save` also writes `<date>.json`. A saved file is never overwritten, so `latest.txt` goes. The text starts with a line naming the dataset. The id travels with the data: the export writer copies the manifest beside its files, the importer copies the id into the participant folder, and the importer and `run.py` stop when it is missing (proposed, decision 12; CO-A4, FR-A7) | agent | M | 1b, 2, 3 |
@@ -727,9 +727,9 @@ Each step is one branch and one PR.
 
 - The two lender names go whatever cross-compliance.md's decision 1 says about the other
   names.
-- The rename changes generated descriptions, so the version moves under ML-S13's rule
-  (version numbers: cross-ml-platform.md, decision 3). You approve the version on this
-  pull request.
+- The five strings (cross-compliance.md, decision 1, decided in part) go with them.
+- The rename changes generated descriptions, so the version moves to 1.2.0 under ML-S13's
+  rule (cross-ml-platform.md, decision 3, decided).
 
 **Step 5:**
 
@@ -878,7 +878,7 @@ and the first two parts of 11.
   - (c) Keep showing the chance as a percentage although it is up to 17 points too high,
     and say so in the review record (proposed). Or show words until Stage B row 4 passes.
     Due 2026-12-10.
-- [ ] **4.** Fix 1 and the pool.
+- [x] **4.** Fix 1 and the pool.
   - (a) **Taken.** Fix 1 is merged (PR #4, PR #5) and on by default. It is in the tag
     whatever is cut, and the review judges it (cross-ml-platform.md, decision 1).
   - (b) One reference population for every pooled statistic and the range calibration, on
@@ -888,7 +888,9 @@ and the first two parts of 11.
     `run.py`'s window T4a fails at 0.73 (7.4, finding 12). Seeds 42, 4242, 1207 and 11–17
     are barred as gate seeds. ML-S15's rule 5 would also allow the scored accounts' own
     past; cross-ml-platform.md, decision 15, proposes the reference pool for every gate.
-    Due 2026-12-10.
+    **(b) decided 2026-12-09:** the set's own dates, and built (PR #6, PR #7).
+    `reference_population(start, end)` in `forecast/reference.py`; `run.py` passes the
+    participant's first and last transaction dates.
 - [ ] **5.** Gate set: 12,000 accounts, and you pick the seed on 2026-12-21, after the tag
   (cross-ml-platform.md, decisions 2 and 4). Due 2026-12-10.
 - [ ] **6.** The wording under 60 days of history (section 4), and 60 days as the line. Due

@@ -117,7 +117,7 @@ None of this exists today: no version string, no manifest, no card (ML-A1).
 
 | Piece | Rule |
 |---|---|
-| Version rule | Major: default data changes, so Stage A's numbers move. Minor: new personas, scenarios or truth tables with defaults unchanged, as the scenarios merge did. Patch: no data changes. Proposed: 1.0.0 before that merge and 1.1.0 today. Fix 1 changed the forecast, not the generator. The Stage A plan's step 1b replaces two lender names, so generated descriptions change while every amount and date stays. Proposed: 1.2.0, a minor bump, if Table A is unchanged as that step requires, and a major one if it moves. You approve the number on that pull request (decision 3) |
+| Version rule | Major: default data changes, so Stage A's numbers move. Minor: new personas, scenarios or truth tables with defaults unchanged, as the scenarios merge did. Patch: no data changes. Proposed: 1.0.0 before that merge and 1.1.0 today. Fix 1 changed the forecast, not the generator. The Stage A plan's step 1b replaces two lender names, so generated descriptions change while every amount and date stays. Decided: 1.2.0, a minor bump, if Table A is unchanged as that step requires, and a major one if it moves (decision 3) |
 | Frozen tags | `gen-v2` in Stage B, `sim-v1` in Stage C, `sim-v2` in Stage D. Each maps to one version string, and the dataset id carries it. Simulators (ML-S3 to ML-S12) are versioned the same way, and tagged before the model work they will judge begins |
 | Dataset id | `gen<version>-<first 8 characters of the config hash>-s<seed>`. The hash covers every config field: changing only `n_accounts` changes which accounts get which scenarios |
 | Manifest | `manifest.json` beside the data: generator version, commit, config hash, seed, row counts. It stays out of git with the data. The id goes into every report, model card and registry entry, and anyone can regenerate the data from it |
@@ -600,11 +600,13 @@ Owned elsewhere, with their decisions:
   it.
 - [ ] **2.** Gate-run size: 12,000 accounts on the hard config, 400 events behind every rate
   (the Stage A plan's decision 5). Due 2026-12-10.
-- [ ] **3.** Generator versions: 1.0.0 before the scenarios merge, 1.1.0 for `main` today,
-  1.2.0 once the Stage A plan's step 1b has replaced the two lender names (a minor bump:
+- [x] **3.** Generator versions: 1.0.0 before the scenarios merge, 1.1.0 for `main` today,
+  1.2.0 once the Stage A plan's step 1b has replaced the lender names (a minor bump:
   descriptions change, amounts and dates do not), and one version string per frozen tag
-  (`gen-v2`, `sim-v1`, `sim-v2`). Due 2026-12-10, before the first manifest is written. You
-  approve 1.2.0 on that step's pull request.
+  (`gen-v2`, `sim-v1`, `sim-v2`). **Decided 2026-12-09:** 1.2.0, provided Table A is
+  unchanged as step 1b requires. The changelog says that the same seed gives the same data
+  except for the renamed descriptions (the two lender names and the five strings in
+  cross-compliance.md, decision 1).
 - [ ] **4.** Who picks gate seeds: the reviewer, after the code is frozen. In Stage A that
   is you, on 2026-12-21 (the Stage A plan's decision 5).
 - [ ] **5.** What counts as a synthetic user-month, and the clocks: the Stage B plan's
