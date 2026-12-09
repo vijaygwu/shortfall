@@ -2,6 +2,8 @@
 
 Date: 2026-12-08 · Status: draft — the plan for writing the plans
 
+**All users are synthetic**, permanently: there will never be real users ([decision 0003](../decisions/0003-synthetic-users-only.md)). Gates are measured on synthetic data; demand cannot be tested and is out of scope.
+
 Every stage gets its own file in `docs/plans/`, written from one template so each
 answers the same questions. Each stage starts only when the stage before it passes its
 gate. The plans are what we agree on before building; the decision records in
@@ -11,19 +13,19 @@ gate. The plans are what we agree on before building; the decision records in
 
 | File | Stage | Gate to start | Status |
 |---|---|---|---|
-| `_template.md` | — | — | to write |
-| `stage-a-concierge-forecasts.md` | A: 20 real people, weekly forecasts, $5/month | none | ML done (`stage-a-v0.1`); pilot not started |
+| `_template.md` | — | — | written |
+| `stage-a-concierge-forecasts.md` | A: synthetic pilot, weekly forecasts on held-out synthetic personas | none | draft, scored (round 1). ML done (`stage-a-v0.1`); pilot not started |
 | `demo-on-railway.md` | Demo: fake customers, for showing people | none | being built |
-| `stage-b-forecast-app.md` | B: app with linked accounts | A: at least 5 of 20 pay, at least 60% of shortfalls caught | to write |
-| `stage-c-micro-advances.md` | C: small cash advances | B: 1,000+ user-months, legal sign-off | to write |
-| `stage-d-bank-account.md` | D: account and debit card via a partner bank | C: advance unit economics work | to write |
-| `cross-fraud-and-risk.md` | All stages | — | to write |
-| `cross-compliance.md` | All stages: privacy, fair lending, cash-advance and earned-wage-access rules, model risk | — | to write |
-| `cross-ml-platform.md` | All stages: features, training, registry, monitoring, model cards | — | to write |
+| `stage-b-forecast-app.md` | B: app with synthetic linked accounts | A: synthetic gates (at least 60% of shortfalls caught, at most 1 false alarm per user per month) | draft, scored (round 1) |
+| `stage-c-micro-advances.md` | C: simulated small cash advances | B: synthetic gates and 1,000+ synthetic user-months | draft, scored (round 1) |
+| `stage-d-bank-account.md` | D: account and debit card, mock-first (vendor sandboxes at most) | C: simulated advance economics work | draft, scored (round 1) |
+| `cross-fraud-and-risk.md` | All stages: threats to the deployed system and its build, the data rules the repo enforces, attack personas and their controls, how fraud controls are measured on injected attacks | — | draft, scored (round 1) |
+| `cross-compliance.md` | All stages: demo labelling, never imitating a real bank or brand, no real personal data, vendor sandbox terms, fair-lending and model-risk methods practised on synthetic data | — | draft, scored (round 1) |
+| `cross-ml-platform.md` | All stages: the synthetic data platform (generator, simulators, truth tables, dataset ids, hold-out design), features, training, registry, monitoring, model cards | — | draft, scored (round 1) |
 
-`stage-a-forecast.md` becomes `stage-a-concierge-forecasts.md`. It adds the pilot half:
-recruiting, consent, weekly sends, payment link, and the kill/continue review on
-2026-12-22.
+`stage-a-forecast.md` is superseded by `stage-a-concierge-forecasts.md`, which adds a
+synthetic pilot and the kill/continue review on 2026-12-22. The old note stays in the folder
+until the Stage A review record removes it (that plan's step 13 and decision 10).
 
 ## Template (every stage file has these sections)
 
