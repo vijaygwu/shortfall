@@ -32,6 +32,10 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     # set's: from the first to the last transaction on file, read only up to ``as_of``.
     first, last = txns["date"].min(), txns["date"].max()
     as_of = pd.Timestamp(as_of) if as_of else last
+    if as_of < first:
+        # Nothing to forecast from: say so, and write no message (Stage A, step 5).
+        return {"account_id": acct, "as_of": as_of, "history_days": 0, "first_date": first,
+                "result": None, "message": None}
     txns = txns[txns["date"] <= as_of]
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
@@ -52,8 +56,15 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     }
 
 
+def no_history_text(f: dict) -> str:
+    return (f"Participant {f['account_id']} - no forecast for {f['as_of'].date()}: there is no "
+            f"history before this date. The first transaction is on {f['first_date'].date()}.")
+
+
 def render(f: dict) -> str:
     acct, r = f["account_id"], f["result"]
+    if r is None:
+        return no_history_text(f)
     s = f["streams"]
     lines = [f"Participant {acct} - forecast as of {f['as_of'].date()} "
              f"({f['history_days']} days of history, balance ${f['balance_today']:,.2f})", ""]
@@ -86,9 +97,12 @@ def main(argv: list[str] | None = None) -> None:
     if not (folder / "transactions.csv").exists():
         raise SystemExit(f"no imported data in {folder}; run: python -m shortfall_ml.data.importers EXPORT.csv "
                          f"--participant {args.participant}")
-    out = render(forecast_participant(folder, args.as_of, args.threshold))
+    f = forecast_participant(folder, args.as_of, args.threshold)
+    out = render(f)
     print(out)
-    if args.save:
+    if args.save and f["result"] is None:
+        print("\nnothing saved: no forecast was made")
+    elif args.save:
         dest = folder / "forecasts"
         dest.mkdir(exist_ok=True)
         path = dest / f"{pd.Timestamp(args.as_of).date() if args.as_of else 'latest'}.txt"
