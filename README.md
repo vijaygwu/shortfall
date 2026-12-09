@@ -43,6 +43,31 @@ ml/.venv/bin/pytest ml/tests
 ml/.venv/bin/jupyter nbconvert --to notebook --execute ml/notebooks/01_stage_a_forecast.ipynb --output-dir ml/notebooks/output
 ```
 
+## Forecast a real participant
+
+1. Export 90 days of checking-account transactions as CSV from the bank's website.
+   Save it under `data/participants/` (never committed). Remove account numbers if the
+   bank includes them; the importer also drops account-number columns.
+2. Import it under a short id, never a name:
+
+   ```bash
+   ml/.venv/bin/python -m shortfall_ml.data.importers data/participants/export.csv --participant p01
+   # no running-balance column in the export? add your balance today:
+   #   --current-balance 523.10
+   ```
+
+   Understood layouts: Chase, Bank of America, Wells Fargo, Capital One, Citi, Cash App,
+   and any export with a date, a description and an amount (or debit/credit) column.
+   Check the printed summary: dates covered, money in/out and the ending balance should
+   match the bank's website. Use `--flip-sign` if deposits come out negative.
+3. Forecast and print the weekly message:
+
+   ```bash
+   ml/.venv/bin/python -m shortfall_ml.run --participant p01 --save
+   ```
+
+   The alert threshold defaults to 0.5 (see `shortfall_ml/run.py` for why).
+
 ## Data rules
 
 1. Real participant data never enters git. `data/` is gitignored and the pre-commit
