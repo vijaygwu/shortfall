@@ -1,5 +1,5 @@
 # --- Data: never committed (real participant data must never enter git) ---
-data/
+/data/
 *.csv
 *.parquet
 *.xlsx
