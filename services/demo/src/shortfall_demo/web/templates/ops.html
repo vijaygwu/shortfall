@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Ops{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <h1>Ops</h1>
+  <p class="muted">All numbers below are measured on synthetic data, not on real customers.</p>
+</div>
+
+<section class="card" aria-labelledby="clock-h">
+  <h2 id="clock-h">Demo clock</h2>
+  {% if clock %}
+  <dl class="facts">
+    <dt>Demo today</dt><dd>{{ clock.today | day }} ({{ clock.today }})</dd>
+    <dt>Generated range</dt><dd>{{ clock.first_day }} to {{ clock.last_day }}</dd>
+    <dt>Days of data left</dt><dd>{{ (clock.last_day - clock.today).days }}</dd>
+    <dt>Clock updated</dt><dd>{{ clock.updated_at or "—" }}</dd>
+    <dt>Customers</dt><dd>{{ n_customers }}</dd>
+    <dt>With a heads-up</dt><dd>{{ n_alerts }}</dd>
+  </dl>
+  {% else %}
+  <p class="muted">No demo clock yet: the demo is being seeded.</p>
+  {% endif %}
+</section>
+
+<section class="card" aria-labelledby="m-h">
+  <h2 id="m-h">Model metrics</h2>
+  {% if models %}
+  <div class="scroll">
+  <table>
+    <thead><tr><th scope="col">Metric</th>{% for m in models %}<th scope="col">{{ m }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for k in metric_names %}
+      <tr><th scope="row">{{ label(k) or k }}<br><span class="muted small">{{ k }}</span></th>
+      {% for m in models %}<td>{{ fmt(k, metrics[m].get(k)) }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">Backtest of each model on the synthetic demo customers. These results come from synthetic data and say nothing about how the models do on real people.</p>
+  {% else %}
+  <p class="muted">No metrics yet. They appear after the backtest job runs.</p>
+  {% endif %}
+</section>
+{% endblock %}
