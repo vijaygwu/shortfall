@@ -38,8 +38,9 @@ def load(config: str):
     bal = daily_balances(tx, ac, start=tx["date"].min(), end=tx["date"].max())
     net = daily_net_flow(tx, bal.index[0], bal.index[-1])[bal.columns]
     # The shared reference population (forecast.reference), over the same dates.
-    end = pd.Timestamp(cfg.start_date) + pd.Timedelta(days=cfg.days - 1)
-    return tx, ac, bal, net, t["labels_scenarios"], reference_population(end, days=cfg.days)
+    start = pd.Timestamp(cfg.start_date)
+    end = start + pd.Timedelta(days=cfg.days - 1)
+    return tx, ac, bal, net, t["labels_scenarios"], reference_population(start, end)
 
 
 def _by_persona(bt, ac, thr):

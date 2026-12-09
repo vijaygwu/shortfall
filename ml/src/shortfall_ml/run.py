@@ -28,14 +28,19 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     txns = add_merchant(load_transactions(folder / "transactions.csv"))
     accounts = load_accounts(folder / "accounts.csv")
     acct = accounts["account_id"].iloc[0]
-    as_of = pd.Timestamp(as_of) if as_of else txns["date"].max()
+    # The reference covers this participant's own dates, as the batch report's covers its
+    # set's: from the first to the last transaction on file, read only up to ``as_of``.
+    first, last = txns["date"].min(), txns["date"].max()
+    as_of = pd.Timestamp(as_of) if as_of else last
     txns = txns[txns["date"] <= as_of]
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
     # One account is too few to pool over: shocks, income drops and range calibration
-    # come from the reference population, computed once per date (forecast.reference).
+    # come from the reference population, computed once per window and date.
+    ref_end = max(last, as_of)
     result = simulate_forecast(txns, balances, as_of, n_sims=n_sims, seed=seed, streams=streams,
-                               pool=reference_pool(as_of), spread_scale=reference_scale(as_of))
+                               pool=reference_pool(first, ref_end, as_of),
+                               spread_scale=reference_scale(first, ref_end, as_of))
     table = alerts(result, threshold=threshold)
     return {
         "account_id": acct, "as_of": as_of, "history_days": len(balances),

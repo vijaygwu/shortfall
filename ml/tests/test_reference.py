@@ -14,6 +14,7 @@ from shortfall_ml.forecast.simulate import pool_stats
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 AS_OF = pd.Timestamp("2026-08-31")
+START = pd.Timestamp("2026-03-04")  # 180 days before AS_OF
 
 
 @pytest.mark.parametrize("cfg", sorted(CONFIGS.glob("*.yaml")), ids=lambda p: p.name)
@@ -28,18 +29,42 @@ def test_reference_uses_the_standard_income_mix_and_spending():
     assert dict(base.persona_mix) == std["persona_mix"]
 
 
-def test_reference_population_ends_on_the_date_and_is_cached():
-    tx, bal = ref.reference_population(AS_OF, n_accounts=20)
-    assert bal.index[-1] == AS_OF and len(bal) == ref.REFERENCE_DAYS
+def test_reference_population_covers_the_set_dates_and_is_cached():
+    tx, bal = ref.reference_population(START, AS_OF, n_accounts=20)
+    assert bal.index[0] == START and bal.index[-1] == AS_OF
+    assert tx["date"].min() >= START and tx["date"].max() <= AS_OF
     assert tx["account_id"].nunique() == 20
-    assert ref.reference_population(AS_OF, n_accounts=20)[0] is tx
+    assert ref.reference_population(START, AS_OF, n_accounts=20)[0] is tx
+
+
+def test_without_a_start_the_window_is_the_default_length():
+    start, end = ref.window(None, AS_OF)
+    assert end == AS_OF and (end - start).days + 1 == ref.REFERENCE_DAYS
+    with pytest.raises(ValueError):
+        ref.window(AS_OF, START)
+
+
+def test_run_uses_the_participant_dates(monkeypatch, tmp_path, small_tables):
+    from shortfall_ml import run
+    tx = small_tables["transactions"]
+    one = tx["account_id"].iloc[0]
+    tx[tx["account_id"] == one].to_csv(tmp_path / "transactions.csv", index=False)
+    small_tables["accounts"].query("account_id == @one").to_csv(tmp_path / "accounts.csv", index=False)
+    seen = []
+    real_pool, real_scale = ref.reference_pool, ref.reference_scale
+    monkeypatch.setattr(run, "reference_pool", lambda s, e, a: seen.append((s, e, a)) or real_pool(s, e, a))
+    monkeypatch.setattr(run, "reference_scale", lambda s, e, a: real_scale(s, e, a))
+    mine = tx[tx["account_id"] == one]["date"]
+    as_of = pd.Timestamp(mine.max()) - pd.Timedelta(days=20)
+    run.forecast_participant(tmp_path, as_of=str(as_of.date()), n_sims=100)
+    assert seen == [(pd.Timestamp(mine.min()), pd.Timestamp(mine.max()), as_of)]
 
 
 def test_precomputed_pool_gives_the_same_forecast(small_tables):
     tx = add_merchant(validate_transactions(small_tables["transactions"]))
     bal = daily_balances(tx, validate_accounts(small_tables["accounts"]))
     one = tx["account_id"].iloc[0]
-    rtx, _ = ref.reference_population(AS_OF, n_accounts=40)
+    rtx, _ = ref.reference_population(START, AS_OF, n_accounts=40)
     a = simulate_forecast(tx[tx["account_id"] == one], bal[[one]], AS_OF, n_sims=200, seed=3, pool_txns=rtx)
     b = simulate_forecast(tx[tx["account_id"] == one], bal[[one]], AS_OF, n_sims=200, seed=3,
                           pool=pool_stats(rtx, AS_OF))
@@ -48,7 +73,7 @@ def test_precomputed_pool_gives_the_same_forecast(small_tables):
 
 
 def test_pool_stats_never_look_past_the_date():
-    rtx, _ = ref.reference_population(AS_OF + pd.Timedelta(days=30), n_accounts=40)
+    rtx, _ = ref.reference_population(START, AS_OF + pd.Timedelta(days=30), n_accounts=40)
     later = rtx.copy()
     future = later["date"] > AS_OF
     later.loc[future, "amount"] = later.loc[future, "amount"] * 5 - 900
