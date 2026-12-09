@@ -1,0 +1,26 @@
+# Synthetic accounts for Stage A. Regenerate with:
+#   ml/.venv/bin/python -m shortfall_ml.data.synth --config ml/configs/synth.yaml
+seed: 42
+n_accounts: 500
+start_date: "2026-06-01"
+days: 180
+
+# Share of accounts per income type (must sum to 1).
+persona_mix:
+  gig: 0.30          # weekly platform payouts + small instant cash-outs, high variance
+  hourly: 0.30       # paid every two weeks, hours vary
+  freelance: 0.15    # irregular lump-sum client payments
+  two_jobs: 0.10     # hourly payroll + smaller gig payouts
+  salaried: 0.15     # fixed pay every two weeks (comparison group)
+
+# Spending as a share of expected income after bills, drawn per account.
+# Values near or above 1.0 make accounts drift toward shortfalls.
+spend_ratio_low: 0.75
+spend_ratio_high: 1.02
+
+# Unexpected expenses (car repair, medical): daily probability and dollar range.
+shock_daily_prob: 0.004
+shock_min: 200
+shock_max: 1200
+
+overdraft_fee: 35.0
