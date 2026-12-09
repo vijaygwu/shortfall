@@ -1,0 +1,33 @@
+# --- Data: never committed (real participant data must never enter git) ---
+data/
+*.csv
+*.parquet
+*.xlsx
+*.ofx
+*.qfx
+
+# --- Python ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# --- Notebooks ---
+.ipynb_checkpoints/
+ml/notebooks/*.nbconvert.ipynb
+ml/notebooks/output/
+
+# --- Secrets ---
+.env
+.env.*
+*.pem
+*.key
+secrets/
+
+# --- OS / editors ---
+.DS_Store
+.vscode/
+.idea/

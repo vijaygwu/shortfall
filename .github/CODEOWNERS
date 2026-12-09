@@ -1,0 +1,10 @@
+# Every change needs a review from an owner. As the team grows, give the
+# money-moving and compliance paths a second, dedicated reviewer.
+*                     @vijaygwu
+
+# Sensitive paths (add a second owner here when one exists)
+/docs/compliance/     @vijaygwu
+/ml/src/shortfall_ml/ @vijaygwu
+# Later stages:
+# /services/ledger/   @vijaygwu
+# /services/payments/ @vijaygwu
