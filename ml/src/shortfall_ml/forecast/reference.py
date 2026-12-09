@@ -37,29 +37,49 @@ def _base_config() -> SynthConfig:
     return SynthConfig(spend_ratio_low=0.75, spend_ratio_high=1.02)
 
 
+def window(start: pd.Timestamp | None, end: pd.Timestamp) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The reference window: the scored set's own dates, ``start`` to ``end``.
+
+    With no ``start``, the ``REFERENCE_DAYS`` days ending on ``end``.
+    """
+    end = pd.Timestamp(end).normalize()
+    if start is None:
+        return end - pd.Timedelta(days=REFERENCE_DAYS - 1), end
+    start = pd.Timestamp(start).normalize()
+    if start > end:
+        raise ValueError(f"reference window starts {start.date()} after it ends {end.date()}")
+    return start, end
+
+
 @lru_cache(maxsize=8)
-def reference_population(end: pd.Timestamp, days: int = REFERENCE_DAYS,
+def reference_population(start: pd.Timestamp | None, end: pd.Timestamp,
                          n_accounts: int = REFERENCE_ACCOUNTS,
                          seed: int = REFERENCE_SEED) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(transactions, daily balances) for ``days`` days ending on ``end``. Cached per date."""
-    end = pd.Timestamp(end)
+    """(transactions, daily balances) over the scored set's own dates. Cached per window.
+
+    The window, not the seed, is what moves the gate numbers (Stage A, finding 12), so a
+    live forecast and the batch report pass the same dates: the set's first and last day.
+    Readers take only rows up to each forecast date.
+    """
+    start, end = window(start, end)
+    days = int((end - start).days) + 1
     cfg = replace(_base_config(), seed=seed, n_accounts=n_accounts, days=days, scenarios={},
-                  start_date=(end - pd.Timedelta(days=days - 1)).date().isoformat())
+                  start_date=start.date().isoformat())
     t = generate(cfg)
     tx = add_merchant(t["transactions"])
-    start = pd.Timestamp(cfg.start_date)
     return tx, daily_balances(tx, t["accounts"], start=start, end=end)
 
 
-@lru_cache(maxsize=8)
-def reference_pool(as_of: pd.Timestamp) -> PoolStats:
-    """Pooled statistics of the reference population at ``as_of``. Cached per date."""
-    tx, _ = reference_population(pd.Timestamp(as_of))
-    return pool_stats(tx, as_of)
+@lru_cache(maxsize=32)
+def reference_pool(start: pd.Timestamp | None, end: pd.Timestamp, as_of: pd.Timestamp) -> PoolStats:
+    """Pooled statistics of the reference population at ``as_of``. Cached per window and date."""
+    tx, _ = reference_population(*window(start, end))
+    return pool_stats(tx, pd.Timestamp(as_of))
 
 
-@lru_cache(maxsize=8)
-def reference_scale(as_of: pd.Timestamp, seed: int = 0) -> np.ndarray | None:
-    """Range calibration fitted on the reference population at ``as_of``. Cached per date."""
-    tx, bal = reference_population(pd.Timestamp(as_of))
+@lru_cache(maxsize=32)
+def reference_scale(start: pd.Timestamp | None, end: pd.Timestamp, as_of: pd.Timestamp,
+                    seed: int = 0) -> np.ndarray | None:
+    """Range calibration fitted on the reference population at ``as_of``. Cached per window and date."""
+    tx, bal = reference_population(*window(start, end))
     return fit_range_scale(tx, bal, pd.Timestamp(as_of), seed=seed)

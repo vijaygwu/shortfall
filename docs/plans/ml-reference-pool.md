@@ -16,8 +16,15 @@ pooled shocks, income drops and range calibration come from. All data is synthet
 ## Changes
 
 1. **One definition.** `shortfall_ml.forecast.reference` holds `REFERENCE_SEED = 4242`,
-   300 accounts and 180 days ending on the forecast date, with the standard config's income
-   types and spending range. `run.py`, the comparison script and tests all use it.
+   300 accounts over the scored set's own dates, with the standard config's income types
+   and spending range. `run.py`, the comparison script and tests all use it.
+4. **The set's own dates** (Stage A decision 4b). The window, not the seed, is what moves
+   the gate numbers (Stage A, finding 12): the 180 days ending on the forecast date gave
+   T3 0.79 and T4a 0.73, against 0.817 and 0.764 over the set's own dates. So
+   `reference_population(start, end)` takes the window. The batch report passes its set's
+   first and last day. `run.py` passes the participant's first and last transaction
+   dates. Both read only rows up to each forecast date. With no start, the window is the
+   180 days ending on `end`.
 2. **Reference seed is reserved.** A test fails if any config in `ml/configs/` uses the
    reference seed. Gate seeds must not use it either.
 3. **Pooled statistics computed once per date.** `pool_stats(pool_txns, as_of)` returns the
@@ -35,14 +42,17 @@ pooled shocks, income drops and range calibration come from. All data is synthet
 
 ## Results
 
-- **Speed.** `run.py` takes 4.95 s on the first call for a date, then 0.01 s (it was
-  0.52 s). A 6,707-forecast replay drops from about an hour to about a minute plus one
-  build per date. The cache holds 8 dates, so replays run date by date.
+- **Speed.** `run.py` takes 4.9 s on the first call for a participant, 0.01 s on a repeat,
+  and 2.2 s on a new forecast date for the same participant (it was 0.52 s per call). The
+  population is built once per window, so a replay pays one build per participant and
+  about 2 s per new date for the pooled statistics and the calibration. Replays should run
+  participant by participant; the cache holds 8 windows and 32 dates.
 - **Same forecasts.** Without a reference, pooling over the accounts passed in gives
   results identical to before. A test checks that passing `pool_stats` precomputed gives
   the same forecast as computing it from `pool_txns`.
-- **Re-measured** (fix 1, shared reference, threshold 0.10). The numbers barely move from
-  `ml-forecast-followup.md`:
+- **Re-measured** (fix 1, shared reference, threshold 0.10). The comparison script already
+  used the set's own dates, so moving to a window changes none of its numbers. They barely
+  move from `ml-forecast-followup.md`:
 
   | | Before (seed 4242, generator default spending) | Now (seed 4242, standard config) |
   |---|---|---|
@@ -51,6 +61,10 @@ pooled shocks, income drops and range calibration come from. All data is synthet
   | Coverage, hard data | 0.74 | 0.74 |
   | Hourly false alarms at 0.05 | 1.00 | 1.01 |
 
+- **Late openers.** An imported file carries no set start, so for a participant who opened
+  late, `run.py`'s window starts on their first transaction, later than the batch set's
+  first day. Synthetic sets used in gates go through the batch report, which uses the
+  set's dates.
 - **Reserved seed.** A test fails if any config in `ml/configs/` uses seed 4242. Gate
   seeds must not use it either; Stage A's gate rules should list it.
 - **Not in this change.** `run.py` still crashes when the forecast date is before the
