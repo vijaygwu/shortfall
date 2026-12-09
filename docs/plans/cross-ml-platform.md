@@ -113,7 +113,7 @@ On `main` at `db47bf4`. Every result is on synthetic data.
 
 ### Versions and dataset ids (ML-S13)
 
-Built 2026-12-09 (`ml-dataset-id.md`): the version string, the dataset id, the manifest and the checksum guard. Not yet: the card, and the id printed by every report (ML-A1).
+Built 2026-12-09 (`ml-dataset-id.md`): the version string, the dataset id, the manifest and the checksum guard. The gate report prints every seed's id with ML-S17's sentence (`ml-gate-report.md`). Not yet: the card, and the id in `run.py`'s saved messages (Stage A step 4) (ML-A1).
 
 | Piece | Rule |
 |---|---|
@@ -370,10 +370,10 @@ importer and `run.py`.
 | # | Part | Needed by | Simplest version that works | Upgrade when | Owner |
 |---|---|---|---|---|---|
 | ML-A1 | Dataset id on every result (ML-S13) | The review | `data/synth.py` writes `manifest.json`; the backtest, the scenario report and `run.py` print the id | ML-B4 | agent |
-| ML-A2 | Gate protocol: tune on one seed, report on another, at scale (ML-S15, ML-S18) | The review | Built at `db47bf4`: the backtest leaves out forecasts dated before an account opens, draws past weeks only from open days, and takes a reference pool. Still to build: a gate config of 12,000 accounts with a seed picked after the freeze; `--seed`, `--threshold` and the reference pool in `eval.scenarios`. The threshold is the shared 0.10, applied unchanged | ML-B3: tuning seeds also fit calibration and hyperparameters | agent |
-| ML-A3 | Counts and intervals in every report | The review | Two more columns in the scenario report: shortfalls caught and the 95% interval, resampled by account ("Intervals", above). Rows under 100 shortfalls print "too few to judge" | None planned | agent |
+| ML-A2 | Gate protocol: tune on one seed, report on another, at scale (ML-S15, ML-S18) | The review | Built at `db47bf4`: the backtest leaves out forecasts dated before an account opens, draws past weeks only from open days, and takes a reference pool. `--seed`, `--threshold` and the reference pool are in `eval.scenarios` (2026-12-09, `ml-gate-report.md`). Still to build: a gate config of 12,000 accounts with a seed picked after the freeze. The threshold is the shared 0.10, applied unchanged | ML-B3: tuning seeds also fit calibration and hyperparameters | agent |
+| ML-A3 | Counts and intervals in every report | The review | Built 2026-12-09 (`ml-gate-report.md`): the gate report prints shortfalls caught and the 95% interval, resampled by account ("Intervals", above). Rows under 100 shortfalls print "too few to judge" | None planned | agent |
 | ML-A4 | One-scenario runs | After the review: not needed for it | 9 runs of 1,000 accounts: each scenario alone at probability 1.0, and one run with none. About 12 minutes in all with the reference pool (estimate). Each row then has one cause, which U16 also needs. No numbered step: the Stage A plan runs them at its first rehearsal if the gate report has merged, and its gate does not read them (its 7.5) | A fix targets two scenarios at once | agent |
-| ML-A5 | Reliability table for the shortfall probability | The review | From the backtest (`prob_short_7` against `actual_short_7`), 10 bins, with counts. Decision 0003 lists calibration among the gate measures. A stated chance of 0.10 now sends the alert, so the low end of the scale matters most | ML-B5 | agent |
+| ML-A5 | Reliability table for the shortfall probability | The review | Built 2026-12-09 in the gate report (`ml-gate-report.md`). From the backtest (`prob_short_7` against `actual_short_7`), 10 bins, with counts. Decision 0003 lists calibration among the gate measures. A stated chance of 0.10 now sends the alert, so the low end of the scale matters most | ML-B5 | agent |
 | ML-A6 | Forward scoring: forecasts written before the outcome exists, then scored | The pilot | `run.py --save` on synthetic accounts laid out as participant folders, moving `--as-of` a week at a time. A script scores saved forecasts once 7 days have passed. The result must equal the backtest for the same accounts and dates: the same warn decision and the same chances, and P10, P50 and P90 within 1 cent (the Stage A plan's test T5d). That is equality, not a tolerance: its steps 5 and 9a make both roads draw the same paths from the same pool | Stage B stores forecasts in a database (ML-B1) | agent |
 
 - **Steps.** ML-S2 (the export writer) is also Stage A work. Every part but ML-A4 is built

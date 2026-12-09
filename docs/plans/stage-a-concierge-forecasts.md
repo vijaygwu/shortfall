@@ -33,8 +33,10 @@ days, one reviewer, one spare day. Section 10 plans it day by day and says what 
     that decision 4 proposes.
   - "Review run": measured by the reviewer of this plan's first draft. Used for T5, for
     speed and for a few cross-checks, and marked where used.
-  - Neither set of scripts is in the repo. Step 1a commits one and must reproduce Table A
-    (7.3) before anything is built on it.
+  - Neither set of scripts is in the repo. Step 1a commits one: `ml/scripts/acceptance_table.py`
+    reproduces Table A (7.3) exactly from `db47bf4`'s forecasts. On generator 1.2.0 one
+    Table A cell moves in the third digit: `pay_delay` coverage, 0.673 to 0.674
+    (`ml-gate-report.md`). From step 1a on, Table A is what that script prints on `main`.
 
 ## 1. Goal
 Show that the Stage A forecast warns of shortfalls on synthetic people it was not tuned on,
