@@ -5,7 +5,9 @@ import pandas as pd
 
 from ..forecast import ForecastResult
 
-DEFAULT_THRESHOLD = 0.5  # replaced by the backtest's chosen threshold
+# The one alert threshold: run.py, the demo and the reports all use it. Reports also show
+# the threshold the control group would choose; picking between them is Stage A decision 3.
+DEFAULT_THRESHOLD = 0.5
 
 
 def alerts(result: ForecastResult, threshold: float = DEFAULT_THRESHOLD, window: int = 7) -> pd.DataFrame:

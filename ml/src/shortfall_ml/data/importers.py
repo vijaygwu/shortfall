@@ -259,16 +259,36 @@ def _opening_balance(frame: pd.DataFrame, begin_balance, current_balance, report
 
 # --------------------------------------------------------------------------- writing
 
+MATCH_DAYS = 3  # a transaction may change date between exports (pending -> posted)
+
+
 def merge_into(existing: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
     """Add a new export to a participant's history without double-counting overlap.
 
-    Days already covered by the existing history keep the existing rows; only days
-    before or after it are taken from the new export.
+    Rows dated outside the existing history are added. Rows inside it are added only if
+    the history has no unmatched row with the same amount and description within
+    ``MATCH_DAYS`` days (exact date tried first). So a transaction that posted late is
+    kept, one that changed date between exports is not counted twice, and two identical
+    purchases on one day stay two rows.
     """
     if existing is None or existing.empty:
         return new
     lo, hi = existing["date"].min(), existing["date"].max()
-    add = new[(new["date"] < lo) | (new["date"] > hi)]
+    pool: dict[tuple, list[pd.Timestamp]] = {}
+    for r in existing.itertuples(index=False):
+        pool.setdefault((round(float(r.amount), 2), r.description), []).append(r.date)
+    keep = []
+    for i, r in enumerate(new.itertuples(index=False)):
+        if r.date < lo or r.date > hi:
+            keep.append(i)
+            continue
+        dates = pool.get((round(float(r.amount), 2), r.description), [])
+        near = [d for d in dates if abs((d - r.date).days) <= MATCH_DAYS]
+        if not near:
+            keep.append(i)
+            continue
+        dates.remove(min(near, key=lambda d: abs((d - r.date).days)))  # exact date first
+    add = new.iloc[keep]
     return validate_transactions(pd.concat([existing, add], ignore_index=True))
 
 

@@ -9,6 +9,7 @@ message; ``--save`` also writes them to data/participants/<id>/forecasts/<date>.
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -20,23 +21,29 @@ from .forecast import fit_range_scale, simulate_forecast
 from .income import income_profile
 from .messages import weekly_message
 from .recurring import detect_recurring
-from .risk import alerts
+from .risk import DEFAULT_THRESHOLD, alerts
 
-# Synthetic backtest: 0.05 catches the most shortfalls (93%) but most alerts are false;
-# 0.5 still caught 80% with about one false alarm per user every ten months. Start at 0.5
-# for real people and revisit once Stage A results are in.
-DEFAULT_THRESHOLD = 0.5
 REFERENCE_ACCOUNTS = 300  # synthetic population for pooled shocks, income drops and calibration
 
 
+@lru_cache(maxsize=8)
 def reference_population(as_of: pd.Timestamp, n_accounts: int = REFERENCE_ACCOUNTS, seed: int = 42):
-    """Synthetic accounts ending at ``as_of``: one account alone is too few to pool over."""
+    """Synthetic accounts ending at ``as_of``: one account alone is too few to pool over.
+
+    Cached per date, so a weekly run over many participants builds it once.
+    """
     days = 180
     cfg = SynthConfig(seed=seed, n_accounts=n_accounts, days=days, spend_ratio_low=0.75, spend_ratio_high=1.02,
                       start_date=(as_of - pd.Timedelta(days=days - 1)).date().isoformat())
     t = generate(cfg)
     tx = add_merchant(t["transactions"])
     return tx, daily_balances(tx, t["accounts"], end=as_of)
+
+
+@lru_cache(maxsize=8)
+def _reference_scale(as_of: pd.Timestamp, seed: int):
+    ref_tx, ref_bal = reference_population(as_of)
+    return fit_range_scale(ref_tx, ref_bal, as_of, seed=seed)
 
 
 def forecast_participant(folder: str | Path, as_of: str | None = None, threshold: float = DEFAULT_THRESHOLD,
@@ -50,7 +57,7 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
     ref_tx, ref_bal = reference_population(as_of)
-    scale = fit_range_scale(ref_tx, ref_bal, as_of, seed=seed)
+    scale = _reference_scale(as_of, seed)
     result = simulate_forecast(txns, balances, as_of, n_sims=n_sims, seed=seed, streams=streams,
                                pool_txns=ref_tx, spread_scale=scale)
     table = alerts(result, threshold=threshold)

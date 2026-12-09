@@ -107,13 +107,16 @@ def pooled_income_drops(txns: pd.DataFrame, as_of: pd.Timestamp, step: int = 7) 
 
 def _block_draws(resid: pd.DataFrame | np.ndarray, dates: pd.DatetimeIndex, n_sims: int,
                  rng: np.random.Generator, block: int = 7, index: pd.DatetimeIndex | None = None,
-                 half_life: float | None = None) -> np.ndarray:
+                 half_life: float | None = None, first: np.ndarray | None = None) -> np.ndarray:
     """Fill the horizon with blocks of consecutive past residual days.
 
     Each block starts on a past day with the same weekday as the forecast day it fills,
     so weekday patterns line up. ``block=1`` gives independent weekday-matched days.
     ``resid`` may carry extra trailing dimensions (e.g. income and outflow parts); they
     are drawn with the same days. ``half_life`` weights recent start days more.
+    ``first`` is each account's first open day (a row of ``resid``): a drawn day before it
+    moves forward by whole weeks, so an account that opened late never draws the empty
+    days before it existed.
     """
     if isinstance(resid, pd.DataFrame):
         index, r = resid.index, resid.to_numpy()
@@ -134,7 +137,14 @@ def _block_draws(resid: pd.DataFrame | np.ndarray, dates: pd.DatetimeIndex, n_si
             p = w / w.sum()
         chosen = rng.choice(starts, size=n_sims, p=p)
         idx[:, h0:h0 + length] = np.minimum(chosen[:, None] + np.arange(length), n_days - 1)
-    return r[idx]
+    if first is None:
+        return r[idx]
+    f = np.clip(np.asarray(first, dtype=int), 0, n_days - 1)[None, None, :]
+    i3 = np.broadcast_to(idx[:, :, None], idx.shape + (f.shape[-1],))
+    i3 = np.where(i3 < f, i3 + 7 * -(-(f - i3) // 7), i3)       # forward by whole weeks
+    span = np.maximum(n_days - f, 1)
+    i3 = np.where(i3 > n_days - 1, f + (i3 - f) % span, i3)     # open under a week: wrap
+    return r[i3, np.arange(f.shape[-1])]
 
 
 def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Timestamp,
@@ -171,10 +181,12 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
     # 3. Residual flows drawn as whole past weeks (block bootstrap), weekday-aligned, so a
     #    heavy or light week carries through instead of averaging out day by day.
     lb_start = max(as_of - pd.Timedelta(days=lookback_days - 1), txns["date"].min())
+    opened = hist_txns.groupby("account_id")["date"].min().reindex(accounts)
+    first = ((opened - lb_start).dt.days.fillna(0).clip(lower=0)).to_numpy(dtype=int)
     if not (pooled_shocks or income_disruption):
         resid = residual_net(hist_txns, streams, accounts, lb_start, as_of)
         irregular = _block_draws(resid, dates, n_sims, rng, block=block_days,
-                                 half_life=recency_half_life)  # [sims, horizon, accounts]
+                                 half_life=recency_half_life, first=first)  # [sims, horizon, accounts]
     else:
         nonrec = _nonrecurring(hist_txns, streams)
         if pool_txns is not None:
@@ -191,7 +203,8 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
         wide = [p.groupby(["date", "account_id"])["amount"].sum().unstack("account_id")
                  .reindex(index=days, columns=accounts).fillna(0.0).to_numpy() for p in parts]
         both = _block_draws(np.stack(wide, axis=-1), dates, n_sims, rng, block=block_days,
-                            index=days, half_life=recency_half_life)  # [sims, horizon, accounts, 2]
+                            index=days, half_life=recency_half_life,
+                            first=first)  # [sims, horizon, accounts, 2]
         irr_in, irr_out = both[..., 0], both[..., 1]
         if income_disruption:
             p_drop, drops = pooled_income_drops(pool, as_of)
