@@ -22,10 +22,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-          cache-dependency-path: ml/pyproject.toml
+          cache-dependency-path: |
+            ml/pyproject.toml
+            services/demo/pyproject.toml
 
       - name: Install
-        run: pip install -e "ml[dev]"
+        run: pip install -e "ml[dev]" -e "services/demo[dev]"
 
       - name: Data guard on every tracked file
         run: git ls-files -z | xargs -0 python scripts/check_no_data.py
@@ -46,3 +48,60 @@ jobs:
         run: |
           jupyter nbconvert --to notebook --execute ml/notebooks/01_stage_a_forecast.ipynb \
             --output-dir ml/notebooks/output --ExecutePreprocessor.timeout=1800
+
+  # Demo neobank against a real Postgres, the database it runs on in Railway.
+  # Fake customers and fake money only; the password is a throwaway for this job.
+  demo:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: shortfall
+          POSTGRES_PASSWORD: shortfall-ci
+          POSTGRES_DB: shortfall
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U shortfall -d shortfall"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://shortfall:shortfall-ci@localhost:5432/shortfall
+      DEMO_CUSTOMERS: "5"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            ml/pyproject.toml
+            services/demo/pyproject.toml
+
+      - name: Install
+        run: pip install -e ml -e "services/demo[dev]"
+
+      - name: Demo tests
+        run: pytest services/demo/tests -q
+
+      - name: Smoke - seed 5 fake customers, then advance the demo clock one day
+        run: |
+          shortfall-demo seed --reset
+          shortfall-demo daily
+
+  # The image Railway builds (the runtime stage). Build only, never pushed.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the runtime image
+        run: docker build --target runtime -t shortfall:demo .
+
+      - name: Runtime image starts its CLI
+        run: |
+          docker run --rm shortfall:demo shortfall-demo --help
+          docker run --rm shortfall:demo python -c "import shortfall_demo.db, shortfall_ml"
