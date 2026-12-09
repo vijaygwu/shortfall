@@ -9,6 +9,9 @@ Writes four files to the output folder:
     labels_recurring.csv    one row per true recurring stream: recurring_id, account_id,
                             kind (income/bill), cadence (weekly/biweekly/monthly),
                             name, typical_amount
+    labels_scenarios.csv    one row per harder scenario applied to an account:
+                            account_id, scenario, start_date, end_date, detail
+                            (empty unless the config turns scenarios on)
 
 Modelling code reads only transactions.csv and accounts.csv. The label files are used
 only to score the detectors, exactly as they would be unavailable for real people.
@@ -27,7 +30,13 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from . import scenarios as sc
+
 PERSONAS = ["gig", "hourly", "freelance", "two_jobs", "salaried"]
+# Held-out personas: never in the default mix; used to test forecasts on income
+# patterns the defaults never produce.
+HELD_OUT_PERSONAS = ["tipped", "seasonal"]
+ALL_PERSONAS = PERSONAS + HELD_OUT_PERSONAS
 
 
 @dataclass
@@ -44,6 +53,9 @@ class SynthConfig:
     shock_min: float = 200.0
     shock_max: float = 1200.0
     overdraft_fee: float = 35.0
+    # Harder scenarios: name -> probability that an account gets it. Empty = none, which
+    # reproduces the original data exactly. See data/scenarios.py.
+    scenarios: dict = field(default_factory=dict)
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "SynthConfig":
@@ -52,9 +64,14 @@ class SynthConfig:
         total = sum(cfg.persona_mix.values())
         if abs(total - 1.0) > 1e-6:
             raise ValueError(f"persona_mix must sum to 1, got {total}")
-        unknown = set(cfg.persona_mix) - set(PERSONAS)
+        unknown = set(cfg.persona_mix) - set(ALL_PERSONAS)
         if unknown:
             raise ValueError(f"unknown personas: {sorted(unknown)}")
+        bad = set(cfg.scenarios) - set(sc.SCENARIOS)
+        if bad:
+            raise ValueError(f"unknown scenarios: {sorted(bad)}")
+        if any(not 0 <= p <= 1 for p in cfg.scenarios.values()):
+            raise ValueError("scenario probabilities must be between 0 and 1")
         return cfg
 
 
@@ -168,6 +185,47 @@ def _freelance_income(a: _Account) -> float:
             else:
                 a.add(day, amount, f"STRIPE TRANSFER ST-{a.alnum(8)}")
     return monthly
+
+
+def _tipped_income(a: _Account) -> float:
+    """Restaurant server: small payroll every two weeks plus cash tips, heavier on weekends."""
+    rng = a.rng
+    rate = rng.uniform(3.0, 8.0)  # tipped base wage
+    hours = rng.uniform(26, 36)
+    employer = str(rng.choice(["HARVEST GRILL", "LUNA BISTRO", "THE CORNER DINER"]))
+    _payroll(a, lambda: rate * float(np.clip(rng.normal(hours * 2, 6), 10, 90)) * 0.85, employer)
+    tips_per_shift = rng.uniform(60, 140)
+    shift_prob = {0: 0.35, 1: 0.35, 2: 0.4, 3: 0.6, 4: 0.9, 5: 0.9, 6: 0.6}  # Mon..Sun
+    pending = 0.0
+    for day, ts in enumerate(a.days):
+        if rng.random() < shift_prob[ts.weekday()]:
+            pending += tips_per_shift * rng.lognormal(0, 0.35) * (1.4 if ts.weekday() >= 4 else 1.0)
+        if pending > 0 and rng.random() < 0.3:  # cash goes to the bank every few days
+            a.add(day, pending, str(rng.choice(["ATM CASH DEPOSIT", "MOBILE DEPOSIT"])))
+            pending = 0.0
+    shifts_per_month = sum(shift_prob.values()) * 30.4 / 7
+    return rate * hours * 2 * 0.85 * 26 / 12 + tips_per_shift * 1.15 * shifts_per_month
+
+
+_SEASON = {6: 1.0, 7: 1.0, 8: 1.0, 9: 0.75, 10: 0.55, 11: 0.4, 12: 0.45, 1: 0.4, 2: 0.4, 3: 0.6, 4: 0.75, 5: 0.9}
+
+
+def _seasonal_income(a: _Account) -> float:
+    """Tourism or landscaping: hourly pay whose hours follow the calendar."""
+    rng = a.rng
+    rate = rng.uniform(16, 24)
+    peak_hours = rng.uniform(70, 85)
+    employer = str(rng.choice(["LAKESIDE RESORT", "GREENSCAPE LANDSCAPING", "BOARDWALK AMUSEMENTS"]))
+    company_id = a.digits(7)
+    rid = a.stream(f"income-{employer.split()[0].lower()}", "income", "biweekly", employer)
+    factors = []
+    for day in a.weekday_indices(4, every=2, offset_weeks=int(rng.integers(0, 2))):
+        f = _SEASON[a.days[day].month]
+        factors.append(f)
+        h = float(np.clip(rng.normal(peak_hours * f, 6), 8, 95))
+        a.add(day, rate * h * 0.82, f"{employer} PAYROLL PPD ID: {company_id}", rid)
+    # People budget on what they usually earn, not on this month's hours.
+    return rate * peak_hours * float(np.mean(factors or [1.0])) * 0.82 * 26 / 12
 
 
 # --------------------------------------------------------------------------- bills
@@ -302,7 +360,8 @@ def _overdraft_fees(a: _Account, opening: float, fee: float) -> None:
 # --------------------------------------------------------------------------- main
 
 def _one_account(account_id: str, persona: str, rng: np.random.Generator, days: pd.DatetimeIndex,
-                 cfg: SynthConfig) -> tuple[_Account, float]:
+                 cfg: SynthConfig, srng: np.random.Generator | None = None
+                 ) -> tuple[_Account, float, list[dict]]:
     a = _Account(account_id, rng, days)
     if persona == "gig":
         income = _gig_income(a, rng.uniform(350, 900))
@@ -312,16 +371,31 @@ def _one_account(account_id: str, persona: str, rng: np.random.Generator, days: 
         income = _freelance_income(a)
     elif persona == "two_jobs":
         income = _hourly_income(a, mean_hours=45, sd_hours=10) + _gig_income(a, rng.uniform(150, 350))
+    elif persona == "tipped":
+        income = _tipped_income(a)
+    elif persona == "seasonal":
+        income = _seasonal_income(a)
     else:
         income = _salaried_income(a)
     bills = _bills(a, income)
+    n = len(days)
+    chosen = sc.choose(srng, cfg.scenarios) if srng is not None and cfg.scenarios else []
+    labels = []
+    for name in chosen:
+        if name in sc.BEFORE_SPENDING:
+            labels.append(getattr(sc, name)(a, srng, n))
     spend_ratio = rng.uniform(cfg.spend_ratio_low, cfg.spend_ratio_high)
     # Starting cushion as a share of monthly income: salaried people usually carry more.
     low, high = (0.5, 1.2) if persona == "salaried" else (0.2, 0.7)
     opening = round(income * rng.uniform(low, high), 2)
     _spending(a, max(income - bills, income * 0.15) * spend_ratio / 30.4, income, opening, cfg)
+    if "shock_cluster" in chosen:
+        labels.append(sc.shock_cluster(a, srng, n, cfg.shock_min, cfg.shock_max))
     _overdraft_fees(a, opening, cfg.overdraft_fee)
-    return a, opening
+    if "cold_start" in chosen:
+        label, opening = sc.cold_start(a, srng, n, opening)
+        labels.append(label)
+    return a, opening, labels
 
 
 def generate(cfg: SynthConfig) -> dict[str, pd.DataFrame]:
@@ -331,13 +405,20 @@ def generate(cfg: SynthConfig) -> dict[str, pd.DataFrame]:
     names = list(cfg.persona_mix)
     personas = persona_rng.choice(names, size=cfg.n_accounts, p=[cfg.persona_mix[n] for n in names])
     child_seeds = root.spawn(cfg.n_accounts + 1)[1:]
+    # Spawned after the seeds above, so scenarios never change the base data's randomness.
+    scenario_seeds = root.spawn(cfg.n_accounts) if cfg.scenarios else [None] * cfg.n_accounts
 
-    txn_rows, account_rows, streams = [], [], []
-    for i, (persona, seed) in enumerate(zip(personas, child_seeds)):
+    txn_rows, account_rows, streams, scenario_rows = [], [], [], []
+    for i, (persona, seed, sseed) in enumerate(zip(personas, child_seeds, scenario_seeds)):
         account_id = f"acct_{i + 1:04d}"
-        a, opening = _one_account(account_id, str(persona), np.random.default_rng(seed), days, cfg)
+        srng = np.random.default_rng(sseed) if sseed is not None else None
+        a, opening, labels = _one_account(account_id, str(persona), np.random.default_rng(seed), days, cfg, srng)
         account_rows.append({"account_id": account_id, "persona": str(persona), "opening_balance": opening})
         streams.extend(a.streams)
+        for lab in labels:
+            scenario_rows.append({"account_id": account_id, "scenario": lab["scenario"],
+                                  "start_date": days[lab["start_day"]], "end_date": days[lab["end_day"]],
+                                  "detail": lab["detail"]})
         for d, amt, desc, rid in a.events:
             txn_rows.append((account_id, days[d], amt, desc, rid))
 
@@ -355,6 +436,8 @@ def generate(cfg: SynthConfig) -> dict[str, pd.DataFrame]:
         "accounts": pd.DataFrame(account_rows),
         "labels_transactions": txns[["txn_id", "recurring_id"]],
         "labels_recurring": rec,
+        "labels_scenarios": pd.DataFrame(scenario_rows, columns=["account_id", "scenario", "start_date",
+                                                                  "end_date", "detail"]),
     }
 
 
