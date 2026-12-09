@@ -32,8 +32,8 @@ bugs. All data is synthetic.
    the demo keeps pooling over its own customers, which is what it really has.
 4. **One alert threshold.** A single constant in `risk/shortfall.py` is used by `run.py`,
    the demo and the reports. Reports show numbers at that threshold as well as at the
-   threshold the control group would choose. The value stays 0.5 until the founder decides
-   (Stage A decision 3); the results below give what each choice costs.
+   threshold the control group would choose. The founder chose 0.10 from the results below
+   (Stage A decision 3).
 5. **No income in the window** gives a zero-income profile row instead of a crash.
 6. **Merge by row, not by day.** On overlapping days, a new export adds the rows the old
    history does not have, matched on date, amount and description (counted, so true
@@ -87,7 +87,7 @@ unchanged.
 | **0.10** | **93%** | **0.38** | gig 0.51 | cold_start, shock_cluster |
 | 0.20 | 91% | 0.25 | freelance 0.33 | cold_start, seasonal, shock_cluster |
 | 0.30 | 89% | 0.19 | freelance 0.29 | cold_start, seasonal, shock_cluster |
-| 0.50 (in use today) | 81% | 0.11 | freelance 0.17 | cold_start, seasonal, tipped, shock_cluster |
+| 0.50 (in use before this change) | 81% | 0.11 | freelance 0.17 | cold_start, seasonal, tipped, shock_cluster |
 
 ### What this changes
 
@@ -100,7 +100,7 @@ unchanged.
   doesn't raise the chance of going short past 0.5. Four hard groups fail at 0.5.
 - **Recommendation: 0.10**, as Stage A's decision 3 also proposes with fix 1. It halves
   false alarms against 0.05 and keeps 93% caught. Only the two known failures stay under
-  60%. The constant stays 0.5 until the founder decides.
+  60%. The founder approved it, and the shared constant is now 0.10.
 - **Bugs fixed, with tests that fail on `main`:**
   - forecasts dated before an account opens are no longer scored;
   - history is drawn only from days an account was open;

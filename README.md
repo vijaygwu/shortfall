@@ -68,7 +68,7 @@ ml/.venv/bin/jupyter nbconvert --to notebook --execute ml/notebooks/01_stage_a_f
    ml/.venv/bin/python -m shortfall_ml.run --participant p01 --save
    ```
 
-   The alert threshold defaults to 0.5 (see `shortfall_ml/run.py` for why).
+   The alert threshold defaults to 0.10 (see `shortfall_ml/risk/shortfall.py` and `docs/plans/ml-forecast-followup.md`).
 
 ## Run in Docker
 

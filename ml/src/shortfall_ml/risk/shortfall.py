@@ -5,9 +5,10 @@ import pandas as pd
 
 from ..forecast import ForecastResult
 
-# The one alert threshold: run.py, the demo and the reports all use it. Reports also show
-# the threshold the control group would choose; picking between them is Stage A decision 3.
-DEFAULT_THRESHOLD = 0.5
+# The one alert threshold: run.py, the demo and the reports all use it. 0.10 was chosen
+# on synthetic data (docs/plans/ml-forecast-followup.md): 93% of shortfalls caught at 0.38
+# false alarms per user per month, worst income type 0.51.
+DEFAULT_THRESHOLD = 0.10
 
 
 def alerts(result: ForecastResult, threshold: float = DEFAULT_THRESHOLD, window: int = 7) -> pd.DataFrame:
