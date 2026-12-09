@@ -12,6 +12,14 @@ Writes four files to the output folder:
     labels_scenarios.csv    one row per harder scenario applied to an account:
                             account_id, scenario, start_date, end_date, detail
                             (empty unless the config turns scenarios on)
+    manifest.json           generator version, dataset id, commit, config and its hash,
+                            seed and row counts: enough to regenerate the data exactly
+
+Every dataset has an id, ``gen<version>-<config hash>-s<seed>`` (``dataset_id``).
+``GENERATOR_VERSION`` follows cross-ml-platform.md (ML-S13): major when default data
+changes, minor for new personas, scenarios or descriptions with amounts and dates
+unchanged, patch when no data changes. ml/tests/test_dataset_id.py fails if generated
+data changes without a version bump.
 
 Modelling code reads only transactions.csv and accounts.csv. The label files are used
 only to score the detectors, exactly as they would be unavailable for real people.
@@ -22,8 +30,11 @@ from __future__ import annotations
 
 import argparse
 import calendar
+import hashlib
+import json
 import string
-from dataclasses import dataclass, field
+import subprocess
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +42,10 @@ import pandas as pd
 import yaml
 
 from . import scenarios as sc
+
+# 1.0.0: before the harder scenarios. 1.1.0: scenarios and held-out personas.
+# 1.2.0: invented names replace two lenders and five brands; amounts and dates unchanged.
+GENERATOR_VERSION = "1.2.0"
 
 PERSONAS = ["gig", "hourly", "freelance", "two_jobs", "salaried"]
 # Held-out personas: never in the default mix; used to test forecasts on income
@@ -183,7 +198,7 @@ def _freelance_income(a: _Account) -> float:
             if rng.random() < 0.5:
                 a.add(day, amount, f"ZELLE FROM {rng.choice(clients)}")
             else:
-                a.add(day, amount, f"STRIPE TRANSFER ST-{a.alnum(8)}")
+                a.add(day, amount, f"QUILLPAY TRANSFER ST-{a.alnum(8)}")
     return monthly
 
 
@@ -265,12 +280,12 @@ def _bills(a: _Account, monthly_income: float) -> float:
         total += _monthly_bill(a, "car-insurance", name, f"{name} AUTO INS PMT", lambda: ins, int(rng.integers(1, 28)))
     if rng.random() < 0.35:
         loan = round(rng.uniform(220, 420), 2)
-        name = str(rng.choice(["ALLY AUTO", "CAPITAL ONE AUTO"]))
+        name = str(rng.choice(["BRIGHTLANE AUTO", "SUMMITVALE AUTO"]))
         total += _monthly_bill(a, "car-loan", name, f"{name} LOAN PMT", lambda: loan, int(rng.integers(1, 28)))
     for key, name, desc, price, prob in [
         ("netflix", "NETFLIX", "NETFLIX.COM 866-579", 15.49, 0.6),
         ("spotify", "SPOTIFY", "SPOTIFY USA", 11.99, 0.5),
-        ("icloud", "APPLE", "APPLE.COM/BILL", 2.99, 0.3),
+        ("cloud-storage", "NIMBUSVAULT", "NIMBUSVAULT STORAGE BILL", 2.99, 0.3),
     ]:
         if rng.random() < prob:
             total += _monthly_bill(a, key, name, desc, lambda p=price: p, int(rng.integers(1, 28)), (1.0,))
@@ -298,7 +313,7 @@ def _merchant(a: _Account) -> str:
     elif kind == "gas":
         desc = str(rng.choice([f"SHELL OIL {a.digits(8)}", f"CHEVRON {a.digits(6)}", f"CIRCLE K # {a.digits(5)}"]))
     elif kind == "food":
-        desc = str(rng.choice([f"MCDONALD'S F{a.digits(5)}", "SQ *TACO TRUCK", f"DOORDASH*{a.alnum(5)}",
+        desc = str(rng.choice([f"MCDONALD'S F{a.digits(5)}", "CORNER TACO TRUCK", f"DOORDASH*{a.alnum(5)}",
                                f"STARBUCKS STORE {a.digits(5)}"]))
     elif kind == "amazon":
         desc = f"AMAZON MKTPL*{a.alnum(6)}"
@@ -441,11 +456,39 @@ def generate(cfg: SynthConfig) -> dict[str, pd.DataFrame]:
     }
 
 
-def write(tables: dict[str, pd.DataFrame], out: str | Path) -> None:
+def config_hash(cfg: SynthConfig) -> str:
+    """First 8 hex characters of a hash over every config field (seed included)."""
+    blob = json.dumps(asdict(cfg), sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()[:8]
+
+
+def dataset_id(cfg: SynthConfig) -> str:
+    return f"gen{GENERATOR_VERSION}-{config_hash(cfg)}-s{cfg.seed}"
+
+
+def _commit() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True,
+                              cwd=Path(__file__).resolve().parent, timeout=5).stdout.strip() or "unknown"
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+
+
+def manifest(cfg: SynthConfig, tables: dict[str, pd.DataFrame]) -> dict:
+    """What ``manifest.json`` holds: enough to regenerate the dataset exactly."""
+    return {"dataset_id": dataset_id(cfg), "generator_version": GENERATOR_VERSION, "commit": _commit(),
+            "config_hash": config_hash(cfg), "seed": cfg.seed, "config": asdict(cfg),
+            "rows": {name: len(df) for name, df in tables.items()}}
+
+
+def write(tables: dict[str, pd.DataFrame], out: str | Path, cfg: SynthConfig | None = None) -> None:
+    """Write each table as CSV, and ``manifest.json`` when the config is given."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     for name, df in tables.items():
         df.to_csv(out / f"{name}.csv", index=False, date_format="%Y-%m-%d")
+    if cfg is not None:
+        (out / "manifest.json").write_text(json.dumps(manifest(cfg, tables), indent=2, default=str) + "\n")
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -455,10 +498,10 @@ def main(argv: list[str] | None = None) -> None:
     args = p.parse_args(argv)
     cfg = SynthConfig.from_yaml(args.config)
     tables = generate(cfg)
-    write(tables, args.out)
+    write(tables, args.out, cfg)
     t = tables["transactions"]
-    print(f"wrote {len(t):,} transactions for {t['account_id'].nunique()} accounts "
-          f"({cfg.days} days from {cfg.start_date}) to {args.out}/")
+    print(f"wrote dataset {dataset_id(cfg)}: {len(t):,} transactions for {t['account_id'].nunique()} "
+          f"accounts ({cfg.days} days from {cfg.start_date}) to {args.out}/")
 
 
 if __name__ == "__main__":

@@ -123,9 +123,9 @@ def new_bill(a, rng, n_days) -> dict:
     start = onset_day(rng, n_days)
     kind = str(rng.choice(["car", "medical"]))
     if kind == "car":
-        name, desc, amount = "WESTLAKE AUTO", "WESTLAKE AUTO FIN PMT", round(float(rng.uniform(250, 450)), 2)
+        name, desc, amount = "TALLGRASS AUTO", "TALLGRASS AUTO FIN PMT", round(float(rng.uniform(250, 450)), 2)
     else:
-        name, desc, amount = "MERCY HEALTH", "MERCY HEALTH PAYMENT PLAN", round(float(rng.uniform(80, 200)), 2)
+        name, desc, amount = "KESTREL HEALTH", "KESTREL HEALTH PAYMENT PLAN", round(float(rng.uniform(80, 200)), 2)
     rid = a.stream(f"new-bill-{kind}", "bill", "monthly", name)
     dom = a.days[start].day
     for d in a.monthly_indices(dom):

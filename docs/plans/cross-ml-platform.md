@@ -113,7 +113,7 @@ On `main` at `db47bf4`. Every result is on synthetic data.
 
 ### Versions and dataset ids (ML-S13)
 
-None of this exists today: no version string, no manifest, no card (ML-A1).
+Built 2026-12-09 (`ml-dataset-id.md`): the version string, the dataset id, the manifest and the checksum guard. Not yet: the card, and the id printed by every report (ML-A1).
 
 | Piece | Rule |
 |---|---|
