@@ -7,7 +7,7 @@ Tables are created with create_all; the demo can be wiped and reseeded at any ti
 from __future__ import annotations
 
 from sqlalchemy import (
-    Boolean, Column, Date, DateTime, Float, Integer, MetaData, String, Table, Text,
+    Boolean, Column, Date, DateTime, Float, Index, Integer, MetaData, String, Table, Text,
     create_engine, func,
 )
 from sqlalchemy.engine import Engine
@@ -32,6 +32,8 @@ transactions = Table(
     Column("amount", Float, nullable=False),             # + money in, - money out
     Column("description", Text, nullable=False),
     Column("merchant", Text, nullable=True),             # normalized merchant name
+    # Most reads are "one customer's transactions up to today".
+    Index("ix_transactions_customer_date", "customer_id", "date"),
 )
 
 demo_clock = Table(
