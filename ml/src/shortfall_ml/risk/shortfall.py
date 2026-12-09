@@ -14,6 +14,8 @@ def alerts(result: ForecastResult, threshold: float = DEFAULT_THRESHOLD, window:
     Columns:
         alert          chance of going below $0 within ``window`` days >= threshold
         prob_short     that chance
+        alert_14       chance of going below $0 within the full horizon >= threshold
+        prob_short_14  that chance
         low_point_p50  lowest likely (P50) balance over the horizon
         low_point_p10  lowest balance in a bad case (P10) over the horizon
         low_date       date of the P10 low point
@@ -26,6 +28,8 @@ def alerts(result: ForecastResult, threshold: float = DEFAULT_THRESHOLD, window:
     return pd.DataFrame({
         "alert": prob >= threshold,
         "prob_short": prob.round(3),
+        "alert_14": result.prob_short_14 >= threshold,
+        "prob_short_14": result.prob_short_14.round(3),
         "low_point_p50": result.p50.min(axis=1).round(2),
         "low_point_p10": p10.min(axis=1).round(2),
         "low_date": p10.idxmin(axis=1),
