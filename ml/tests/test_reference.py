@@ -80,3 +80,30 @@ def test_pool_stats_never_look_past_the_date():
     s1, s2 = pool_stats(rtx, AS_OF), pool_stats(later, AS_OF)
     assert s1.shock_rate == s2.shock_rate and s1.drop_share == s2.drop_share
     np.testing.assert_array_equal(s1.shock_sizes, s2.shock_sizes)
+
+
+def _one_participant(tmp_path, small_tables):
+    tx = small_tables["transactions"]
+    one = tx["account_id"].iloc[0]
+    tx[tx["account_id"] == one].to_csv(tmp_path / "transactions.csv", index=False)
+    small_tables["accounts"].query("account_id == @one").to_csv(tmp_path / "accounts.csv", index=False)
+    return pd.Timestamp(tx[tx["account_id"] == one]["date"].min())
+
+
+def test_run_before_the_first_transaction_says_so(tmp_path, small_tables):
+    from shortfall_ml import run
+    first = _one_participant(tmp_path, small_tables)
+    f = run.forecast_participant(tmp_path, as_of=str((first - pd.Timedelta(days=5)).date()))
+    assert f["result"] is None and f["message"] is None
+    assert "no history before this date" in run.render(f)
+
+
+def test_run_save_writes_nothing_without_history(tmp_path, small_tables, capsys):
+    from shortfall_ml import run
+    folder = tmp_path / "p01"
+    folder.mkdir()
+    first = _one_participant(folder, small_tables)
+    run.main(["--participant", "p01", "--data", str(tmp_path), "--save",
+              "--as-of", str((first - pd.Timedelta(days=1)).date())])
+    assert "nothing saved" in capsys.readouterr().out
+    assert not (folder / "forecasts").exists()

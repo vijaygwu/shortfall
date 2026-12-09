@@ -558,8 +558,9 @@ simulation only, 500 paths.
    the error unchanged. At 0.05 it doubled false alarms: control 0.37 to 0.78, and hourly
    to 1.26, over the cap (1.14 with `run.py`'s pool, 1.16 pooled over the scored accounts).
    That is why the rule is 0.10. Details: `ml-forecast-followup.md`.
-9. **`run.py` no longer crashes on accounts with no income** (PR #5; T5c). One crash is
-   left: a forecast date before the account's first transaction (step 5).
+9. **`run.py` no longer crashes on accounts with no income** (PR #5; T5c). The last crash,
+   a forecast date before the account's first transaction, is fixed (2026-12-09, ahead of
+   step 5): `run.py` says there is no history before that date, and `--save` writes nothing.
 10. **The refresh no longer loses rows; one layout still changes the message.** `merge_into`
     now matches rows (T5b). In the payment-app layout the description is rebuilt from three
     columns, the cleanup rules no longer match it, and the detector finds extra streams: 8
