@@ -1,0 +1,66 @@
+"""Turn raw bank descriptions into stable merchant keys.
+
+Rule-based on purpose: it is transparent, fast and needs no API key. Stage A leaves
+one hook for an LLM pass (``llm_normalize``) on descriptions the rules cannot
+resolve; it is not wired in yet.
+
+Examples:
+    "POS DEBIT AMAZON MKTPL*C6833L"         -> "AMAZON MKTPL"
+    "UBER *DRIVER PAYOUT X1Y2Z3"            -> "UBER DRIVER PAYOUT"
+    "ACME STAFFING PAYROLL PPD ID: 4821937" -> "ACME STAFFING PAYROLL"
+    "NETFLIX.COM 866-579"                  -> "NETFLIX.COM"
+    "SQ *TACO TRUCK"                        -> "TACO TRUCK"
+"""
+from __future__ import annotations
+
+import re
+
+import pandas as pd
+
+_PREFIXES = re.compile(r"^(POS DEBIT|DEBIT CARD PURCHASE|ACH DEBIT|CHECKCARD|PURCHASE AUTHORIZED ON)\s+")
+_SQUARE = re.compile(r"^(SQ|SQU|TST)\s*\*\s*")
+_ACH_ID = re.compile(r"\s+(PPD|CCD|WEB)\s+ID:?\s*\S+.*$")
+# A reference code glued to a star: one with a digit anywhere (AMAZON MKTPL*C6833L,
+# DOORDASH*AB12C), or any code that ends the description (AMAZON MKTPL*ZZQQXX).
+# A word after a star in mid-description (UBER *DRIVER PAYOUT) is kept.
+_STAR_REF = re.compile(r"\*\s*((?=[A-Z0-9]*\d)[A-Z0-9]{4,}\b|[A-Z0-9]{4,}$)")
+_STAR = re.compile(r"\s*\*\s*")
+_STORE_NO = re.compile(r"\s*(#\s*\d+|\b[FT]-?\d{3,}\b|\bST-[A-Z0-9]+\b)")
+_PHONE = re.compile(r"\b\d{3}-\d{3}(-\d{4})?\b")
+_REF_TOKEN = re.compile(r"\b(?=[A-Z0-9]*\d)[A-Z0-9]{4,}\b")  # tokens with digits: 57442, X1Y2Z3
+_SPACES = re.compile(r"\s+")
+
+# Known aliases after rule cleanup, for chains whose names vary.
+ALIASES = {
+    "WALMART SUPERCENTER": "WALMART",
+    "CVS/PHARMACY": "CVS",
+    "CIRCLE K": "CIRCLE K",
+}
+
+
+def normalize(description: str) -> str:
+    s = (description or "").upper().strip()
+    s = _PREFIXES.sub("", s)
+    s = _SQUARE.sub("", s)
+    s = _ACH_ID.sub("", s)
+    s = _STAR_REF.sub("", s)
+    s = _STAR.sub(" ", s)
+    s = _STORE_NO.sub("", s)
+    s = _PHONE.sub("", s)
+    s = _REF_TOKEN.sub("", s)
+    s = _SPACES.sub(" ", s).strip(" -#")
+    return ALIASES.get(s, s) or "UNKNOWN"
+
+
+def add_merchant(txns: pd.DataFrame) -> pd.DataFrame:
+    """Return a copy with a ``merchant`` column derived from ``description``."""
+    out = txns.copy()
+    unique = out["description"].unique()
+    mapping = {d: normalize(d) for d in unique}
+    out["merchant"] = out["description"].map(mapping)
+    return out
+
+
+def llm_normalize(descriptions: list[str]) -> dict[str, str]:  # pragma: no cover - placeholder
+    """Hook for an LLM pass on descriptions the rules leave ambiguous (later stage)."""
+    raise NotImplementedError("LLM normalization is not part of Stage A")
