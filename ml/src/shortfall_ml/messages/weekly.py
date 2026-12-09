@@ -54,8 +54,12 @@ def weekly_message(account_id: str, result: ForecastResult, alert_row: pd.Series
     if warn and pd.notna(alert_row["first_short"]):
         after = pay[pay["date"] > alert_row["first_short"]]
         until = f" until {_day(after.sort_values('date').iloc[0].date)}" if not after.empty else ""
-        lines.append(f"Heads up: you may come up short around {_day(alert_row['first_short'])}. "
-                     f"Holding back about {_money(-low10)} of everyday spending{until} would likely cover it.")
+        if low50 < 0:  # short even in the likely case: lead with that gap, not the worst case
+            size = f"about {_money(-low50)} short (up to {_money(-low10)} in a bad case)"
+        else:
+            size = f"up to {_money(-low10)} short if the next days go badly"
+        lines.append(f"Heads up: you may be {size} around {_day(alert_row['first_short'])}. "
+                     f"Moving a bill or holding back spending{until} would help.")
     elif warn:
         lines.append(f"Heads up: money looks tight {when}. Keep an eye on everyday spending.")
     else:

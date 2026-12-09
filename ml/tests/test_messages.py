@@ -25,15 +25,15 @@ def test_message_warns_before_a_shortfall_this_week():
     msg = weekly_message("a", r, row, streams)
     assert "Rent Payment $900 (Tue Sep 1)" in msg
     assert "Next expected pay: about $900 from Acme Payroll on Tue Sep 15" in msg
-    assert "you may come up short around Tue Sep 1" in msg
-    assert "about $400 of everyday spending until Tue Sep 15" in msg
+    assert "you may be about $400 short (up to $400 in a bad case) around Tue Sep 1" in msg
+    assert "Moving a bill or holding back spending until Tue Sep 15 would help." in msg
 
 
 def test_message_warns_about_next_week_too():
     r, row, streams = _toy(opening=500.0, as_of="2026-08-24")   # rent lands on day 8
     assert not row["alert"] and row["alert_14"]
     msg = weekly_message("a", r, row, streams)
-    assert "you may come up short around Tue Sep 1" in msg and "on track" not in msg
+    assert "short (up to $400 in a bad case) around Tue Sep 1" in msg and "on track" not in msg
 
 
 def test_message_reassures_when_on_track():
