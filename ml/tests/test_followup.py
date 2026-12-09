@@ -96,6 +96,6 @@ def test_backtest_can_pool_over_a_reference_population():
 
 
 def test_run_builds_the_reference_population_once_per_date():
-    from shortfall_ml.run import reference_population
+    from shortfall_ml.forecast.reference import reference_population
     d = pd.Timestamp("2026-09-30")
     assert reference_population(d, n_accounts=30) is reference_population(d, n_accounts=30)

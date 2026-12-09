@@ -14,7 +14,8 @@ For each account at ``as_of``:
 Options that make the range honest about what one account's recent history hasn't
 shown (see docs/plans/ml-forecast-range.md). Pooled statistics use only data up to
 ``as_of``, from ``pool_txns`` (a reference population) or, by default, every account
-passed in. Forecasting one account alone? Pass a population as ``pool_txns``.
+passed in. Forecasting one account alone? Pass a population as ``pool_txns``, or its
+precomputed ``pool_stats`` as ``pool`` (see ``forecast.reference``).
 
 - ``pooled_shocks``: large one-off expenses are taken out of the account's own history
   and added back at the rate and sizes seen across all accounts.
@@ -28,6 +29,8 @@ passed in. Forecasting one account alone? Pass a population as ``pool_txns``.
   median is unchanged; the range and the chance of going below $0 change with it.
 """
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -105,6 +108,27 @@ def pooled_income_drops(txns: pd.DataFrame, as_of: pd.Timestamp, step: int = 7) 
     return tail.size / r.size, tail
 
 
+@dataclass(frozen=True)
+class PoolStats:
+    """Pooled statistics for one forecast date: shock rate and sizes, income-drop share
+    and ratios. Computing them means running recurring detection on the whole pool, so
+    a live forecast computes them once per date and passes them in."""
+    shock_rate: float
+    shock_sizes: np.ndarray
+    drop_share: float
+    drop_ratios: np.ndarray
+
+
+def pool_stats(pool_txns: pd.DataFrame, as_of: pd.Timestamp) -> PoolStats:
+    """Pooled statistics from a population's transactions up to ``as_of`` (no look-ahead)."""
+    as_of = pd.Timestamp(as_of)
+    pool = pool_txns[pool_txns["date"] <= as_of]
+    nonrec = _nonrecurring(pool, detect_recurring(pool))
+    rate, sizes = pooled_shock_stats(nonrec, pool["account_id"].nunique(), as_of)
+    share, drops = pooled_income_drops(pool, as_of)
+    return PoolStats(rate, sizes, share, drops)
+
+
 def _block_draws(resid: pd.DataFrame | np.ndarray, dates: pd.DatetimeIndex, n_sims: int,
                  rng: np.random.Generator, block: int = 7, index: pd.DatetimeIndex | None = None,
                  half_life: float | None = None, first: np.ndarray | None = None) -> np.ndarray:
@@ -154,7 +178,8 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
                       income_disruption: bool = True,
                       recency_half_life: float | None = None,
                       spread_scale: np.ndarray | None = None,
-                      pool_txns: pd.DataFrame | None = None) -> ForecastResult:
+                      pool_txns: pd.DataFrame | None = None,
+                      pool: PoolStats | None = None) -> ForecastResult:
     """``txns`` needs a ``merchant`` column; ``balances`` is date x account end-of-day balance."""
     as_of = pd.Timestamp(as_of)
     rng = np.random.default_rng(seed)
@@ -189,12 +214,12 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
                                  half_life=recency_half_life, first=first)  # [sims, horizon, accounts]
     else:
         nonrec = _nonrecurring(hist_txns, streams)
-        if pool_txns is not None:
-            pool = pool_txns[pool_txns["date"] <= as_of]
-            pool_streams = detect_recurring(pool)
-            pool_nonrec, pool_n = _nonrecurring(pool, pool_streams), pool["account_id"].nunique()
-        else:
-            pool, pool_nonrec, pool_n = hist_txns, nonrec, len(accounts)
+        if pool is None:
+            if pool_txns is not None:
+                pool = pool_stats(pool_txns, as_of)
+            else:  # pool over the accounts passed in
+                rate, sizes = pooled_shock_stats(nonrec, len(accounts), as_of)
+                pool = PoolStats(rate, sizes, *pooled_income_drops(hist_txns, as_of))
         own = nonrec[nonrec["date"] >= lb_start]
         if pooled_shocks:
             own = own[~_shock_mask(own)]
@@ -207,14 +232,14 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
                             first=first)  # [sims, horizon, accounts, 2]
         irr_in, irr_out = both[..., 0], both[..., 1]
         if income_disruption:
-            p_drop, drops = pooled_income_drops(pool, as_of)
+            p_drop, drops = pool.drop_share, pool.drop_ratios
             if p_drop > 0 and drops.size:
                 hit = rng.random((n_sims, len(accounts))) < p_drop
                 factor = np.where(hit, rng.choice(drops, size=(n_sims, len(accounts))), 1.0)
                 irr_in = irr_in * factor[:, None, :]
                 sched = np.where(sched > 0, sched * factor[:, None, :], sched)
         if pooled_shocks:
-            rate, sizes = pooled_shock_stats(pool_nonrec, pool_n, as_of)
+            rate, sizes = pool.shock_rate, pool.shock_sizes
             if rate > 0 and sizes.size:
                 hits = rng.random((n_sims, len(dates), len(accounts))) < rate
                 irr_out = irr_out - np.where(hits, rng.choice(sizes, size=hits.shape), 0.0)
