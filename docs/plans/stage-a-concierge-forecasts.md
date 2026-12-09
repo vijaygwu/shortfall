@@ -864,10 +864,15 @@ and the first two parts of 11.
 - [ ] **1.** Agree the gate: tests T1–T5, the two records CONTINUE also needs, the four
   outcomes, and the retry's dates: tag 2027-01-02, gate run 2027-01-04, review 2027-01-05
   (proposed). Due 2026-12-10.
-- [ ] **2.** Gate reading: `cold_start`, `shock_cluster` and the stated chance are named
+- [x] **2.** Gate reading: `cold_start`, `shock_cluster` and the stated chance are named
   known failures, picked up by Stage B rows 3, 2 and 4 (proposed). Or all 17 groups are
   gated, which needs a low-cushion warning in Stage A and many more false alarms.
-  cross-ml-platform.md follows this answer. Due 2026-12-10.
+  Measured 2026-12-09 (`ml-cushion-trial.md`, 8 hard sets): each extra shortfall caught
+  costs 11 to 22 false alarms, and no cushion rule brings expense clusters to 60% with
+  control under 1.0 false alarm per user per month. **Decided 2026-12-09: as proposed.**
+  `cold_start`, `shock_cluster` and the stated chance are named known failures in the
+  review record, and Stage B rows 3, 2 and 4 pick them up. Every other group is gated.
+  The cushion rule stays off. cross-ml-platform.md follows this answer.
 - [ ] **3.** The alert rule.
   - (a) **Taken.** The threshold is 0.10: you chose it (`risk/shortfall.py`, PR #5). The
     rule this plan proposed gives the same answer: the lowest value on the 0.05 grid with at
