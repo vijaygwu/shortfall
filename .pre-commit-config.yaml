@@ -5,11 +5,11 @@ repos:
     hooks:
       - id: no-data-or-secrets
         name: block data files, account numbers and secrets
-        entry: ml/.venv/bin/python scripts/check_no_data.py
+        entry: scripts/venv-run python scripts/check_no_data.py
         language: system
         pass_filenames: true
       - id: nbstripout
         name: strip notebook outputs
-        entry: ml/.venv/bin/nbstripout
+        entry: scripts/venv-run nbstripout
         language: system
         files: \.ipynb$

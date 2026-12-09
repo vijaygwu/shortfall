@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.display_name }}{% endblock %}
+{% block content %}
+<p class="crumb"><a href="/">&larr; All customers</a></p>
+<section class="card hero">
+  <p class="muted">{{ customer.display_name }} · {{ customer.persona | persona }}</p>
+  <p class="label">Balance on {{ clock.today | day }}</p>
+  <p class="big{% if customer.balance < 0 %} neg{% endif %}">{{ customer.balance | money }}</p>
+</section>
+
+{% if alert %}
+<section class="card alert {{ 'warn' if warn else 'calm' }}" aria-labelledby="alert-h">
+  <h2 id="alert-h">{% if warn %}Heads-up{% else %}Looking steady{% endif %}</h2>
+  <ul class="odds">
+    {% for line in odds %}<li>{{ line }}</li>{% endfor %}
+  </ul>
+  <div class="message">{{ alert.message }}</div>
+  <p class="muted small">Forecast as of {{ alert.as_of | day }}.</p>
+</section>
+{% endif %}
+
+<section class="card" aria-labelledby="chart-h">
+  <h2 id="chart-h">Balance, and where it's heading</h2>
+  {{ chart }}
+  <p class="legend">
+    <span><i class="key actual"></i>Actual</span>
+    <span><i class="key p50"></i>Likely</span>
+    <span><i class="key band"></i>Likely range (P10–P90)</span>
+    <span><i class="key zero"></i>$0</span>
+  </p>
+  <p class="muted small">{{ chart_text }}</p>
+</section>
+
+<div class="cols">
+<section class="card" aria-labelledby="in-h">
+  <h2 id="in-h">Upcoming income</h2>
+  {% if income %}
+  <ul class="rows">
+    {% for s in income %}
+    <li><span>{{ s.merchant | title }}<br><span class="muted small">{{ s.cadence }} · next {{ s.next_date | day }}</span></span><span class="amount pos">{{ s.typical_amount | abs | money }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No regular income detected.</p>{% endif %}
+</section>
+<section class="card" aria-labelledby="bills-h">
+  <h2 id="bills-h">Upcoming bills</h2>
+  {% if bills %}
+  <ul class="rows">
+    {% for s in bills %}
+    <li><span>{{ s.merchant | title }}<br><span class="muted small">{{ s.cadence }} · next {{ s.next_date | day }}</span></span><span class="amount">{{ s.typical_amount | abs | money }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No regular bills detected.</p>{% endif %}
+</section>
+</div>
+
+<section class="card" aria-labelledby="tx-h">
+  <h2 id="tx-h">Recent transactions</h2>
+  {% if transactions %}
+  <ul class="rows">
+    {% for t in transactions %}
+    <li><span>{{ t.merchant or t.description }}<br><span class="muted small">{{ t.date | day }}{% if t.merchant and t.description != t.merchant %} · {{ t.description }}{% endif %}</span></span><span class="amount{% if t.amount > 0 %} pos{% endif %}">{{ t.amount | money }}</span></li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="muted">No transactions yet.</p>{% endif %}
+</section>
+{% endblock %}

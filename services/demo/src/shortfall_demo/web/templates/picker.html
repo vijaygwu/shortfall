@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <h1>Pick a demo customer</h1>
+  <p class="muted">Demo date: <strong>{{ clock.today | day }}</strong> · {{ customers | length }} customers · {{ n_alerts }} with a heads-up</p>
+</div>
+<ul class="people">
+{% for c in customers %}
+  <li>
+    <a href="/c/{{ c.id }}">
+      <span class="who">
+        <span class="name">{{ c.display_name }}</span>
+        <span class="muted small">{{ c.persona | persona }}</span>
+      </span>
+      <span class="right">
+        {% if c.alert %}<span class="badge" title="The forecast shows a possible shortfall">Heads-up</span>{% endif %}
+        <span class="amount{% if c.balance < 0 %} neg{% endif %}">{{ c.balance | money }}</span>
+      </span>
+    </a>
+  </li>
+{% endfor %}
+</ul>
+{% endblock %}

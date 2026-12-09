@@ -1,0 +1,38 @@
+# Participant and synthetic data never go into an image: data/ is mounted at run time.
+data/
+**/*.csv
+**/*.parquet
+**/*.xlsx
+**/*.ofx
+**/*.qfx
+
+# Local environments, caches and build output
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+**/build/
+**/dist/
+ml/notebooks/output/
+
+# Not needed in any image (deploy config and docs)
+infra/
+docs/
+
+# Repository metadata and secrets
+.git/
+.github/
+.env
+.env.*
+**/*.pem
+**/*.key
+secrets/
+.DS_Store
+
+# Railway IaC tooling (not part of the image)
+node_modules/
+.railway/
+package.json
+package-lock.json

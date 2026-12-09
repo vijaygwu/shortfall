@@ -1,0 +1,10 @@
+#!/bin/sh
+# Run a tool from the repo's ml/.venv. Works in the main checkout and in any git worktree,
+# because worktrees share the main checkout's .git directory (and its venv next to it).
+set -e
+tool="$1"; shift
+for root in "$(git rev-parse --show-toplevel)" "$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"; do
+  if [ -x "$root/ml/.venv/bin/$tool" ]; then exec "$root/ml/.venv/bin/$tool" "$@"; fi
+done
+echo "venv-run: ml/.venv/bin/$tool not found; create it with: python3.12 -m venv ml/.venv" >&2
+exit 1

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{% block title %}Shortfall demo{% endblock %} · Shortfall demo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="banner" role="note">{{ banner }}</div>
+<header class="top">
+  <a class="brand" href="/">Shortfall <span>demo</span></a>
+  {% if authed %}
+  <nav>
+    <a href="/">Customers</a>
+    <a href="/ops">Ops</a>
+    <form method="post" action="/logout"><button class="link" type="submit">Log out</button></form>
+  </nav>
+  {% endif %}
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>Every person, balance and transaction here is made up. Forecasts are real model output on synthetic data.</footer>
+</body>
+</html>
