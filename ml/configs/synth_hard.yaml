@@ -1,0 +1,36 @@
+# Harder synthetic accounts: every scenario on, plus the two held-out personas.
+# Score forecasts per scenario with:
+#   ml/.venv/bin/python -m shortfall_ml.eval.scenarios --config ml/configs/synth_hard.yaml
+# All users are synthetic, permanently (docs/decisions/0003-synthetic-users-only.md).
+seed: 1207
+n_accounts: 500
+start_date: "2026-06-01"
+days: 180
+
+persona_mix:
+  gig: 0.25
+  hourly: 0.25
+  freelance: 0.12
+  two_jobs: 0.08
+  salaried: 0.12
+  tipped: 0.09      # held out: payroll plus cash tips
+  seasonal: 0.09    # held out: hours follow the calendar
+
+spend_ratio_low: 0.75
+spend_ratio_high: 1.02
+shock_daily_prob: 0.004
+shock_min: 200
+shock_max: 1200
+overdraft_fee: 35.0
+
+# Probability that an account gets each scenario (independently). About 1 in 5 accounts
+# gets any given one; about 1 in 6 accounts gets none and serves as the control group.
+scenarios:
+  income_drop: 0.2
+  job_loss: 0.2
+  pay_delay: 0.2
+  rent_increase: 0.2
+  new_bill: 0.2
+  bnpl: 0.2
+  shock_cluster: 0.2
+  cold_start: 0.2
