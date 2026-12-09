@@ -21,8 +21,10 @@ def income_profile(txns: pd.DataFrame, streams: pd.DataFrame, as_of: pd.Timestam
     start = as_of - pd.Timedelta(weeks=weeks) + pd.Timedelta(days=1)
     inc = txns[(txns["date"] >= start) & (txns["date"] <= as_of) & (txns["amount"] > 0)]
     week = ((inc["date"] - start).dt.days // 7).rename("week")
+    # Every account with transactions gets a row, even with no income in the window.
     weekly = (inc.groupby([inc["account_id"], week])["amount"].sum()
-                 .unstack("week").reindex(columns=range(weeks)).fillna(0.0))
+                 .unstack("week").reindex(index=pd.Index(txns["account_id"].unique(), name="account_id"),
+                                          columns=range(weeks)).fillna(0.0))
 
     pay = streams[streams["kind"] == "income"][["account_id", "merchant"]].assign(_pay=True)
     tagged = inc.merge(pay, on=["account_id", "merchant"], how="left")

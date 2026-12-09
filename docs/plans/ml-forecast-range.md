@@ -47,6 +47,12 @@ Everything pooled uses only data up to the forecast date, so there is no look-ah
 
 ## Results
 
+> **Corrected in `ml-forecast-followup.md`.** These numbers pool over the scored accounts
+> and count forecasts made before accounts opened. Measured honestly, with a separate
+> reference population: hard coverage is 0.61 → 0.74, and cold start is 33% → 53%, which
+> does **not** pass. At 0.05, hourly accounts reach the 1.0 false-alarm cap. Standard
+> coverage (0.82) still meets the target.
+
 Measured with `ml/scripts/ablate_range.py` (300 simulations, threshold chosen on the
 control group). "Base" is the forecast before this fix.
 

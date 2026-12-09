@@ -5,7 +5,10 @@ import pandas as pd
 
 from ..forecast import ForecastResult
 
-DEFAULT_THRESHOLD = 0.5  # replaced by the backtest's chosen threshold
+# The one alert threshold: run.py, the demo and the reports all use it. 0.10 was chosen
+# on synthetic data (docs/plans/ml-forecast-followup.md): 93% of shortfalls caught at 0.38
+# false alarms per user per month, worst income type 0.51.
+DEFAULT_THRESHOLD = 0.10
 
 
 def alerts(result: ForecastResult, threshold: float = DEFAULT_THRESHOLD, window: int = 7) -> pd.DataFrame:

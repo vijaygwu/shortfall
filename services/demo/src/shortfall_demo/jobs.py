@@ -35,6 +35,7 @@ from shortfall_ml.eval import alert_metrics, run_backtest
 from shortfall_ml.forecast import fit_range_scale, simulate_forecast
 from shortfall_ml.messages import weekly_message
 from shortfall_ml.recurring import detect_recurring
+from shortfall_ml.risk import DEFAULT_THRESHOLD
 from shortfall_ml.risk import alerts as make_alerts
 
 from .db import (
@@ -47,7 +48,7 @@ from .settings import get_settings
 SYNTH_SEED = 42           # same customers every time the demo is (re)seeded
 HORIZON = 14              # forecast days
 N_SIMS = 500              # simulation paths per customer
-THRESHOLD = 0.5           # alert threshold, as in shortfall_ml.run.DEFAULT_THRESHOLD
+THRESHOLD = DEFAULT_THRESHOLD  # the one alert threshold, shared with run.py and the reports
 WRAP_MARGIN = HORIZON     # reseed once fewer than this many future days remain
 KEEP_DAYS = 30            # forecasts/alerts/recurring older than this are pruned
 
