@@ -13,6 +13,7 @@ from shortfall_ml.clean.merchants import add_merchant
 from shortfall_ml.data.loaders import daily_balances, daily_net_flow
 from shortfall_ml.data.synth import SynthConfig, generate
 from shortfall_ml.eval.backtest import run_backtest
+from shortfall_ml.forecast.reference import reference_population
 from shortfall_ml.eval.metrics import alert_metrics, choose_threshold, threshold_curve
 from shortfall_ml.eval.scenarios import scenario_report
 from shortfall_ml.risk import DEFAULT_THRESHOLD
@@ -30,21 +31,15 @@ VARIANTS = {  # every option is set explicitly, because A, B and D are now the d
 }
 
 
-REF_SEED = 4242       # tuning seed for the reference population, never a scored seed
-REF_ACCOUNTS = 300
-
-
 def load(config: str):
     cfg = SynthConfig.from_yaml(config)
     t = generate(cfg)
     tx, ac = add_merchant(t["transactions"]), t["accounts"]
     bal = daily_balances(tx, ac, start=tx["date"].min(), end=tx["date"].max())
     net = daily_net_flow(tx, bal.index[0], bal.index[-1])[bal.columns]
-    # Reference population: standard personas, same dates, a seed no report scores.
-    r = generate(SynthConfig(seed=REF_SEED, n_accounts=REF_ACCOUNTS, days=cfg.days, start_date=cfg.start_date))
-    rtx = add_merchant(r["transactions"])
-    rbal = daily_balances(rtx, r["accounts"], start=rtx["date"].min(), end=rtx["date"].max())
-    return tx, ac, bal, net, t["labels_scenarios"], (rtx, rbal)
+    # The shared reference population (forecast.reference), over the same dates.
+    end = pd.Timestamp(cfg.start_date) + pd.Timedelta(days=cfg.days - 1)
+    return tx, ac, bal, net, t["labels_scenarios"], reference_population(end, days=cfg.days)
 
 
 def _by_persona(bt, ac, thr):

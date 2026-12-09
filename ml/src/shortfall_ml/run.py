@@ -9,42 +9,18 @@ message; ``--save`` also writes them to data/participants/<id>/forecasts/<date>.
 from __future__ import annotations
 
 import argparse
-from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
 
 from .clean import add_merchant
 from .data import daily_balances, load_accounts, load_transactions
-from .data.synth import SynthConfig, generate
-from .forecast import fit_range_scale, simulate_forecast
+from .forecast import simulate_forecast
+from .forecast.reference import reference_pool, reference_scale
 from .income import income_profile
 from .messages import weekly_message
 from .recurring import detect_recurring
 from .risk import DEFAULT_THRESHOLD, alerts
-
-REFERENCE_ACCOUNTS = 300  # synthetic population for pooled shocks, income drops and calibration
-
-
-@lru_cache(maxsize=8)
-def reference_population(as_of: pd.Timestamp, n_accounts: int = REFERENCE_ACCOUNTS, seed: int = 42):
-    """Synthetic accounts ending at ``as_of``: one account alone is too few to pool over.
-
-    Cached per date, so a weekly run over many participants builds it once.
-    """
-    days = 180
-    cfg = SynthConfig(seed=seed, n_accounts=n_accounts, days=days, spend_ratio_low=0.75, spend_ratio_high=1.02,
-                      start_date=(as_of - pd.Timedelta(days=days - 1)).date().isoformat())
-    t = generate(cfg)
-    tx = add_merchant(t["transactions"])
-    return tx, daily_balances(tx, t["accounts"], end=as_of)
-
-
-@lru_cache(maxsize=8)
-def _reference_scale(as_of: pd.Timestamp, seed: int):
-    ref_tx, ref_bal = reference_population(as_of)
-    return fit_range_scale(ref_tx, ref_bal, as_of, seed=seed)
-
 
 def forecast_participant(folder: str | Path, as_of: str | None = None, threshold: float = DEFAULT_THRESHOLD,
                          n_sims: int = 1000, seed: int = 0) -> dict:
@@ -56,10 +32,10 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     txns = txns[txns["date"] <= as_of]
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
-    ref_tx, ref_bal = reference_population(as_of)
-    scale = _reference_scale(as_of, seed)
+    # One account is too few to pool over: shocks, income drops and range calibration
+    # come from the reference population, computed once per date (forecast.reference).
     result = simulate_forecast(txns, balances, as_of, n_sims=n_sims, seed=seed, streams=streams,
-                               pool_txns=ref_tx, spread_scale=scale)
+                               pool=reference_pool(as_of), spread_scale=reference_scale(as_of))
     table = alerts(result, threshold=threshold)
     return {
         "account_id": acct, "as_of": as_of, "history_days": len(balances),
