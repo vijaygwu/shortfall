@@ -1,16 +1,38 @@
-# Stage A in containers. data/ stays on this machine and is mounted, never built in.
+# Stage A and the demo neobank in containers. data/ stays on this machine and is
+# mounted, never built in. Every published port is bound to 127.0.0.1 only.
 #
+# Stage A (dev image: dev extras, pytest, Jupyter)
 #   docker compose build
 #   docker compose run --rm test                                   # unit tests
-#   docker compose run --rm app python -m shortfall_ml.data.importers data/participants/export.csv --participant p01
 #   docker compose run --rm app python -m shortfall_ml.run --participant p01 --save
 #   docker compose up jupyter                                      # http://127.0.0.1:8888 (token in the log)
+#
+# Demo neobank (runtime image, the one Railway builds; fake customers, fake money)
+#   docker compose up demo-web                                     # postgres -> seed -> http://127.0.0.1:8000
+#   docker compose run --rm demo-seed shortfall-demo seed --reset  # wipe and reseed
+#   docker compose run --rm demo-seed shortfall-demo daily         # advance the demo clock one day
+#   docker compose down -v                                         # stop and delete the demo database
+#
+# The passwords below are local development defaults. Railway never reads this file.
 
 x-stage-a: &stage-a
-  build: .
-  image: shortfall:stage-a
+  build:
+    context: .
+    target: dev
+  image: shortfall:dev
   volumes:
     - ./data:/app/data
+
+x-demo: &demo
+  build:
+    context: .
+    target: runtime
+  image: shortfall:demo
+  environment:
+    DATABASE_URL: postgresql://shortfall:shortfall-local-dev@postgres:5432/shortfall
+    DEMO_PASSWORD: ${DEMO_PASSWORD:-demo}
+    SESSION_SECRET: ${SESSION_SECRET:-dev-only-not-secret}
+    DEMO_CUSTOMERS: ${DEMO_CUSTOMERS:-40}
 
 services:
   # Imports and forecasts touch participant data: no network at all.
@@ -35,3 +57,43 @@ services:
       - "127.0.0.1:8888:8888"
     working_dir: /app/ml/notebooks
     command: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser"]
+
+  # --- Demo neobank -------------------------------------------------------------
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: shortfall
+      POSTGRES_PASSWORD: shortfall-local-dev
+      POSTGRES_DB: shortfall
+    volumes:
+      - demo-pg:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"   # psql -h 127.0.0.1 -p 5433 -U shortfall shortfall
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shortfall -d shortfall"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # One-shot: create tables and seed fake customers if the database is empty
+  # (the same command Railway runs before each web deploy).
+  demo-seed:
+    <<: *demo
+    command: ["shortfall-demo", "seed", "--if-empty"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  demo-web:
+    <<: *demo
+    command: ["shortfall-demo", "web"]
+    ports:
+      - "127.0.0.1:8000:8000"   # the server listens on 0.0.0.0 inside the container only
+    depends_on:
+      demo-seed:
+        condition: service_completed_successfully
+
+volumes:
+  demo-pg:

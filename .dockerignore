@@ -13,7 +13,13 @@ data/
 **/*.egg-info/
 **/.pytest_cache/
 **/.ipynb_checkpoints/
+**/build/
+**/dist/
 ml/notebooks/output/
+
+# Not needed in any image (deploy config and docs)
+infra/
+docs/
 
 # Repository metadata and secrets
 .git/

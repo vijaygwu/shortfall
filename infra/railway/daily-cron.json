@@ -1,0 +1,20 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "DOCKERFILE",
+    "dockerfilePath": "Dockerfile",
+    "watchPatterns": [
+      "Dockerfile",
+      "ml/pyproject.toml",
+      "ml/src/**",
+      "services/demo/pyproject.toml",
+      "services/demo/src/**",
+      "infra/railway/daily-cron.json"
+    ]
+  },
+  "deploy": {
+    "startCommand": "shortfall-demo daily",
+    "cronSchedule": "0 6 * * *",
+    "restartPolicyType": "NEVER"
+  }
+}
