@@ -206,3 +206,8 @@ def test_names_are_unique_beyond_the_pair_list():
     names = make_names(n, seed=1)
     assert len(names) == n == len(set(names))
     assert make_names(10, seed=1) == make_names(10, seed=1)
+
+
+def test_seed_writes_model_metrics(seeded):
+    from shortfall_demo import repo
+    assert repo.metrics(seeded), "ops view would be empty right after a seed"

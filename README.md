@@ -147,6 +147,15 @@ Railway's `railway.json` config-as-code is deprecated in favour of its newer
 Infrastructure as Code (`.railway/railway.ts`); see
 [`docs/decisions/0002-demo-on-railway.md`](docs/decisions/0002-demo-on-railway.md).
 
+Two things to know once it is live:
+
+- **Login lockout is shared.** After 5 wrong passwords in 5 minutes, logins from that
+  address are refused for 5 minutes. Behind Railway's proxy every visitor can look like
+  the same address, so one person's typos can lock everyone out briefly. Acceptable for
+  a demo password; the app deliberately does not trust `X-Forwarded-For`.
+- **Secure cookies** turn on automatically on Railway (`RAILWAY_ENVIRONMENT` is set).
+  Set `SESSION_HTTPS_ONLY=1` to force them anywhere else, or `0` to turn them off.
+
 ## Data rules
 
 1. Real participant data never enters git. `data/` is gitignored and the pre-commit

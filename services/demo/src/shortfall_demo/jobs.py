@@ -122,7 +122,8 @@ def _load_visible(conn: Connection, today: dt.date,
 # --------------------------------------------------------------------------- seed
 
 def seed(engine: Engine, reset: bool = False, if_empty: bool = False) -> dict[str, Any] | None:
-    """Generate the demo customers and their transactions, set the clock, then refresh.
+    """Generate the demo customers and their transactions, set the clock, refresh the
+    forecasts, and compute the model metrics so the ops view is never empty after a seed.
 
     reset     drop and recreate every table first
     if_empty  do nothing if customers already exist
@@ -168,6 +169,7 @@ def seed(engine: Engine, reset: bool = False, if_empty: bool = False) -> dict[st
     _log(f"seed: {len(cust_rows)} customers, {len(txn_rows):,} transactions, "
          f"{first_day} .. {last_day}, today {today} ({t_seed:.1f}s)")
     out = refresh(engine)
+    compute_metrics(engine)  # about 1.5s for 40 customers
     return {"customers": len(cust_rows), "transactions": len(txn_rows), "today": today,
             "first_day": first_day, "last_day": last_day, "seconds": t_seed, "refresh": out}
 
@@ -254,9 +256,7 @@ def advance_day(engine: Engine) -> dict[str, Any] | None:
     new_today = clock["today"] + dt.timedelta(days=1)
     if new_today > clock["last_day"] - dt.timedelta(days=WRAP_MARGIN):
         _log(f"advance_day: {new_today} is within {WRAP_MARGIN} days of the end of the data; reseeding")
-        out = seed(engine, reset=True)
-        compute_metrics(engine)  # reset dropped model_metrics; it takes about a second
-        return out
+        return seed(engine, reset=True)  # seed recomputes model metrics too
 
     with engine.begin() as c:
         c.execute(update(demo_clock).where(demo_clock.c.id == 1)
