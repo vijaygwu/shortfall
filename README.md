@@ -115,37 +115,42 @@ development default; Railway never reads it.
 
 ### Deploy
 
-You need a Railway account, and for the CLI (`railway`) an API token. Nothing here
-deploys automatically from CI.
+Railway is configured as code in [`.railway/railway.ts`](.railway/railway.ts)
+(Railway Infrastructure as Code): one Postgres database and two services built from
+the repo's `Dockerfile` (Railway builds its last stage, `runtime`).
 
-1. In Railway, create a project from this GitHub repository.
-2. Add a **Postgres** database to the project. It exposes `DATABASE_URL`.
-3. Create two services from the same repository, and in each service's settings set
-   **Railway Config File** to its file (an absolute path from the repo root; it does
-   not follow the service's root directory):
+| Resource | What it does |
+|---|---|
+| `postgres` | the demo database; services get `DATABASE_URL` from it by reference |
+| `web` | `shortfall-demo web` on `$PORT`; before each deploy, `shortfall-demo seed --if-empty`; health check `/healthz`; restarts on failure up to 5 times |
+| `daily-cron` | `shortfall-demo daily` at 06:00 UTC: moves the demo date forward one day and refreshes forecasts; never restarts |
 
-   | Service | Config file | What it does |
-   |---|---|---|
-   | `web` | `/infra/railway/web.json` | `shortfall-demo web` on `$PORT`; before each deploy runs `shortfall-demo seed --if-empty`; health check `/healthz` |
-   | `daily-cron` | `/infra/railway/daily-cron.json` | cron `0 6 * * *` (UTC): `shortfall-demo daily`, restart policy NEVER |
+You need a Railway account connected to GitHub and the Railway CLI. Nothing deploys
+automatically until you turn it on (step 5).
 
-   Both build the repo's `Dockerfile`. Railway builds its last stage, `runtime`.
-4. Set variables on **both** services:
+1. Log in and create or link the project: `railway login`, then `railway link`.
+2. Preview: `railway config plan`. Check it creates exactly `postgres`, `web` and
+   `daily-cron` and deletes nothing.
+3. Apply: `railway config apply`.
+4. Set the two secrets once, in the dashboard or with the CLI, on **both** services.
+   The config file only says "keep what Railway holds" (`preserve()`), so they never
+   appear in git:
 
    | Variable | Value |
    |---|---|
-   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (reference variable; use your database service's name) |
    | `DEMO_PASSWORD` | a password you share with demo viewers |
-   | `SESSION_SECRET` | random, generated with `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
-   | `DEMO_CUSTOMERS` | optional, default 40 |
+   | `SESSION_SECRET` | random: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
 
-   Never reuse the compose defaults (`demo`, `dev-only-not-secret`) on Railway.
-5. Deploy `web`, then give it a public domain (Settings, Networking). The cron
-   service runs on its schedule; trigger it once by hand to check it.
+   On Railway the app refuses to start if either is missing or still a local default
+   (`demo`, `dev-only-not-secret`). Then deploy `web`, give it a public domain
+   (Settings, Networking), and trigger `daily-cron` once by hand to check it.
+5. Optional, plan on PR and apply on merge: add a Railway project token as the
+   repository secret `RAILWAY_TOKEN` and set the repository variable
+   `RAILWAY_IAC_ENABLED` to `true`. The `Railway config` workflow then posts a plan on
+   pull requests that touch `.railway/` and applies the reviewed plan when they merge.
 
-Railway's `railway.json` config-as-code is deprecated in favour of its newer
-Infrastructure as Code (`.railway/railway.ts`); see
-[`docs/decisions/0002-demo-on-railway.md`](docs/decisions/0002-demo-on-railway.md).
+To type-check the config after editing it: `npm install && npm run typecheck`
+(Node is only for this; the app is Python).
 
 Two things to know once it is live:
 

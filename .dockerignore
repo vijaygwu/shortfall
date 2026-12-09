@@ -30,3 +30,9 @@ docs/
 **/*.key
 secrets/
 .DS_Store
+
+# Railway IaC tooling (not part of the image)
+node_modules/
+.railway/
+package.json
+package-lock.json

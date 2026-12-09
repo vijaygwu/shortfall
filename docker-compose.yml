@@ -61,13 +61,13 @@ services:
   # --- Demo neobank -------------------------------------------------------------
 
   postgres:
-    image: postgres:16
+    image: postgres:18
     environment:
       POSTGRES_USER: shortfall
       POSTGRES_PASSWORD: shortfall-local-dev
       POSTGRES_DB: shortfall
     volumes:
-      - demo-pg:/var/lib/postgresql/data
+      - demo-pg:/var/lib/postgresql   # Postgres 18 images keep data under /var/lib/postgresql/18
     ports:
       - "127.0.0.1:5433:5432"   # psql -h 127.0.0.1 -p 5433 -U shortfall shortfall
     healthcheck:

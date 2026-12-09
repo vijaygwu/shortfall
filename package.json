@@ -1,0 +1,12 @@
+{
+  "name": "shortfall-infra",
+  "private": true,
+  "description": "Only for type-checking .railway/railway.ts; the app itself is Python.",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .railway"
+  },
+  "devDependencies": {
+    "railway": "3.20.3",
+    "typescript": "5.9.3"
+  }
+}

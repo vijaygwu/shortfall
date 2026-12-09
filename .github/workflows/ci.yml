@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: shortfall
           POSTGRES_PASSWORD: shortfall-ci
@@ -106,3 +106,16 @@ jobs:
         run: |
           docker run --rm shortfall:demo shortfall-demo --help
           docker run --rm shortfall:demo python -c "import shortfall_demo.db, shortfall_ml"
+
+  # Type-check the Railway Infrastructure as Code file against Railway's own types.
+  railway-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Type-check .railway/railway.ts
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts
+          npm run typecheck

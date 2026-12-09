@@ -30,21 +30,18 @@ the bank account it will become, without touching anyone's real money or data.
   web service and the cron service (separate containers) need a shared database that
   outlives deploys. Railway's Postgres provides it with a reference variable
   (`${{Postgres.DATABASE_URL}}`). SQLite stays the default for tests and quick local
-  runs; CI also runs the demo tests and a seed/daily smoke against `postgres:16`.
-- **Two Railway services from one repo and one image:** `web` and `daily-cron`, each
-  with its own config file under `infra/railway/`, because a repo root can hold only one
-  default `railway.json`.
+  runs; CI also runs the demo tests and a seed/daily smoke against Postgres 18, the version Railway's Postgres uses.
+- **Two Railway services from one repo and one image:** `web` and `daily-cron`, plus
+  the database, all declared in `.railway/railway.ts` (Railway Infrastructure as Code).
+- **Infrastructure as Code, not `railway.json`.** Railway deprecated config-as-code
+  (`railway.json` / `railway.toml`); those files stop being read on 2027-01-01. Our
+  services are new, so they start on IaC and never need a migration. Option names come
+  from the `railway` npm package 3.20.3 types and are type-checked in CI. Secrets are
+  `preserve()` in the file and set once in Railway, so they never enter git.
 
 ## Consequences and known risks
 
-- **Railway config-as-code is deprecated.** Railway now prefers Infrastructure as Code
-  (`.railway/railway.ts`, applied with `railway config plan/apply` or its GitHub
-  Action) and says existing `railway.json`/`railway.toml` files stop being read on
-  2027-01-01. `infra/railway/*.json` works until then. Before that date, migrate with
-  `railway config migrate` (follow Railway's migration order: generate, clear the
-  Config File path, delete the old file, then plan and apply) or set the same values in
-  the service settings by hand.
-- Railway builds the Dockerfile's last stage; config-as-code has no build-target
+- Railway builds the Dockerfile's last stage; the IaC build config has no build-target
   field. `runtime` must therefore stay the final stage.
 - The demo image carries the scientific Python stack (pandas, scipy via statsmodels,
   matplotlib), so it is large (about 760 MB unpacked, 170 MB compressed) even without dev tools.
