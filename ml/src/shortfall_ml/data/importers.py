@@ -25,6 +25,11 @@ Opening balance, in order of preference:
 
 Account and card number columns are dropped and never written out.
 
+Only exports the export writer made from generated data are imported (Stage A, step 4;
+decision 12; CO-A4). Each export needs the generator's ``manifest.json`` beside it, and
+the importer copies its dataset id into the participant folder as ``dataset.json``. With
+no manifest, or a participant folder already holding another dataset, it stops.
+
 CLI:
     python -m shortfall_ml.data.importers EXPORT.csv --participant p01 [--current-balance 523.10]
 """
@@ -33,6 +38,7 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,8 +64,64 @@ _CREDIT_WORDS = {"credit", "deposit", "cr", "received"}
 _DATE_RE = re.compile(r"^\s*(\d{1,2}/\d{1,2}/\d{2,4}|\d{4}-\d{2}-\d{2})")
 
 
+DATASET_FILE = "dataset.json"   # in the participant folder: the dataset id, copied from the manifest
+MANIFEST_FILE = "manifest.json"  # beside the exports: written by data.exporters.copy_manifest
+DATASET_ID_RE = re.compile(r"gen\d+\.\d+\.\d+-[0-9a-f]{8}-s\d+")
+
+
 class BankImportError(ValueError):
     """The export could not be understood; the message says what to do."""
+
+
+class MissingDatasetId(BankImportError):
+    """No dataset id where one must be: data the generator did not write is not used."""
+
+
+def _read_id(path: Path) -> str:
+    try:
+        value = json.loads(path.read_text()).get("dataset_id")
+    except (json.JSONDecodeError, AttributeError):
+        value = None
+    if not isinstance(value, str) or not DATASET_ID_RE.fullmatch(value):
+        raise MissingDatasetId(f"no dataset id: {path} holds no valid dataset id (got {value!r})")
+    return value
+
+
+def export_dataset_id(path: str | Path) -> str:
+    """The dataset id of an export: from the ``manifest.json`` beside it, or stop."""
+    m = Path(path).parent / MANIFEST_FILE
+    if not m.exists():
+        raise MissingDatasetId(
+            f"no dataset id: there is no {MANIFEST_FILE} beside {path}. Only exports written by "
+            f"shortfall_ml.data.exporters from generated data can be imported (all data is synthetic)")
+    return _read_id(m)
+
+
+def participant_dataset_id(folder: str | Path) -> str:
+    """The dataset id the importer copied into a participant folder, or stop."""
+    path = Path(folder) / DATASET_FILE
+    if not path.exists():
+        raise MissingDatasetId(
+            f"no dataset id: {path} is missing, so this data was not imported from a generated "
+            f"export. Import it with: python -m shortfall_ml.data.importers EXPORT.csv --participant ID")
+    return _read_id(path)
+
+
+def write_dataset_id(folder: str | Path, dataset_id: str) -> Path:
+    """Record the dataset id in a participant folder. A folder holds one dataset."""
+    folder = Path(folder)
+    path = folder / DATASET_FILE
+    if not isinstance(dataset_id, str) or not DATASET_ID_RE.fullmatch(dataset_id):
+        raise MissingDatasetId(f"no dataset id: {dataset_id!r} is not one; nothing written to {folder}")
+    if path.exists():
+        there = participant_dataset_id(folder)
+        if there != dataset_id:
+            raise BankImportError(f"{folder} holds dataset {there}; this export is from {dataset_id}. "
+                                  f"Import it under another participant id")
+        return path
+    folder.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"dataset_id": dataset_id}, indent=2) + "\n")
+    return path
 
 
 @dataclass
@@ -292,10 +354,14 @@ def merge_into(existing: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame
     return validate_transactions(pd.concat([existing, add], ignore_index=True))
 
 
-def write_participant(result: ImportResult, out_dir: str | Path) -> dict:
-    """Write or extend data/participants/<id>/{transactions,accounts}.csv."""
+def write_participant(result: ImportResult, out_dir: str | Path, dataset_id: str) -> dict:
+    """Write or extend data/participants/<id>/{transactions,accounts}.csv and its dataset.json.
+
+    ``dataset_id`` is the export's (``export_dataset_id``). Nothing is written when it is
+    missing or differs from the one the folder already holds.
+    """
     out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    write_dataset_id(out, dataset_id)
     tx_path, ac_path = out / "transactions.csv", out / "accounts.csv"
     existing = validate_transactions(pd.read_csv(tx_path).drop(columns="txn_id")) if tx_path.exists() else None
     old_open = pd.read_csv(ac_path)["opening_balance"].iloc[0] if ac_path.exists() else None
@@ -312,7 +378,8 @@ def write_participant(result: ImportResult, out_dir: str | Path) -> dict:
     merged.to_csv(tx_path, index=False, date_format="%Y-%m-%d")
     validate_accounts(pd.DataFrame({"account_id": [acct], "opening_balance": [opening]})) \
         .to_csv(ac_path, index=False)
-    return {"path": str(out), "transactions": len(merged), "opening_balance": round(opening, 2),
+    return {"path": str(out), "dataset_id": dataset_id, "transactions": len(merged),
+            "opening_balance": round(opening, 2),
             "first_date": str(merged["date"].min().date()), "last_date": str(merged["date"].max().date())}
 
 
@@ -330,11 +397,13 @@ def main(argv: list[str] | None = None) -> None:
         p.error("--participant must be a short id like p01, not a name")
     for path in args.export:
         try:
+            dataset = export_dataset_id(path)
             res = read_export(path, args.participant, args.current_balance, args.flip_sign, args.include_pending)
+            summary = write_participant(res, Path(args.out) / args.participant, dataset)
         except BankImportError as e:
             raise SystemExit(f"{path}: {e}")
-        summary = write_participant(res, Path(args.out) / args.participant)
         print("\n".join(f"  {k}: {v}" for k, v in res.report.items()))
+        print(f"  dataset: {dataset}")
         print(f"-> {summary['path']}: {summary['transactions']} transactions, "
               f"{summary['first_date']} to {summary['last_date']}, opening balance {summary['opening_balance']}")
         if res.report["days_covered"] < 60:

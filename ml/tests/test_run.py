@@ -3,7 +3,9 @@ import pandas as pd
 import pytest
 
 from shortfall_ml.data import daily_balances, validate_accounts, validate_transactions
+from shortfall_ml.data.exporters import copy_manifest
 from shortfall_ml.data.importers import main as import_main
+from shortfall_ml.data.synth import manifest
 from shortfall_ml.run import forecast_participant, main as run_main, render
 
 
@@ -20,13 +22,14 @@ def _chase_export(tx: pd.DataFrame, opening: float) -> str:
 
 
 @pytest.fixture()
-def imported(tmp_path, small_tables):
+def imported(tmp_path, small_cfg, small_tables):
     acct = "acct_0003"
     t = validate_transactions(small_tables["transactions"])
     t = t[(t["account_id"] == acct) & (t["date"] < t["date"].min() + pd.Timedelta(days=90))]
     opening = float(small_tables["accounts"].set_index("account_id").loc[acct, "opening_balance"])
     export = tmp_path / "chase.csv"
     export.write_text(_chase_export(t, opening))
+    copy_manifest(manifest(small_cfg, small_tables), tmp_path)   # the generator's id, beside the export
     import_main([str(export), "--participant", "p01", "--out", str(tmp_path / "participants")])
     return tmp_path / "participants", t, opening
 
@@ -52,7 +55,10 @@ def test_forecast_participant_end_to_end(imported, capsys):
     text = render(f)
     assert "Detected" in text and "----- message -----" in text
     run_main(["--participant", "p01", "--data", str(root), "--save"])
-    assert (root / "p01" / "forecasts" / "latest.txt").exists()
+    day = f["as_of"].date()       # no --as-of: named by the forecast date, never "latest"
+    assert (root / "p01" / "forecasts" / f"{day}.txt").exists()
+    assert (root / "p01" / "forecasts" / f"{day}.json").exists()
+    assert not (root / "p01" / "forecasts" / "latest.txt").exists()
     assert "saved to" in capsys.readouterr().out
 
 

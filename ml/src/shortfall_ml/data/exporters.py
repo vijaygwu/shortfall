@@ -26,11 +26,16 @@ export would be. Balances in a partial file are the true balances: the opening b
 plus everything before ``start``. ``current_balance`` in the result is what a person
 would give the importer for a layout without a balance: the balance after ``end``.
 
+The dataset id travels with the files (Stage A, step 4): given the generator's manifest,
+the writer copies it to ``manifest.json`` beside the exports, and the importer refuses an
+export with no manifest beside it. One folder holds one dataset's exports.
+
 Synthetic data only (docs/decisions/0003-synthetic-users-only.md).
 """
 from __future__ import annotations
 
 import csv
+import json
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +44,7 @@ import pandas as pd
 LAYOUTS = ("L1", "L2", "L3", "L4", "L5", "L6", "L7")
 # Layouts with no balance on file: the importer needs the current balance.
 NEEDS_CURRENT_BALANCE = frozenset({"L3", "L5", "L6", "L7"})
+MANIFEST = "manifest.json"
 
 
 @dataclass(frozen=True)
@@ -121,13 +127,37 @@ def _rows(layout: str, t: pd.DataFrame, opening: float, start: pd.Timestamp, end
     raise ValueError(f"unknown layout {layout!r}; expected one of {', '.join(LAYOUTS)}")
 
 
+def copy_manifest(manifest: dict | str | Path, out_dir: str | Path) -> Path:
+    """Put the generator's manifest beside the exports in ``out_dir``, as ``manifest.json``.
+
+    ``manifest`` is ``synth.manifest(cfg, tables)`` or the path of a ``manifest.json`` that
+    ``synth.write`` wrote. A folder holds one dataset: a manifest already there with
+    another dataset id is an error, and one with the same id is kept as it is.
+    """
+    m = manifest if isinstance(manifest, dict) else json.loads(Path(manifest).read_text())
+    if not m.get("dataset_id"):
+        raise ValueError("the manifest has no dataset_id; pass synth.manifest(cfg, tables)")
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / MANIFEST
+    if path.exists():
+        there = json.loads(path.read_text()).get("dataset_id")
+        if there != m["dataset_id"]:
+            raise ValueError(f"{path} is for dataset {there}, not {m['dataset_id']}: "
+                             f"write each dataset's exports to its own folder")
+        return path
+    path.write_text(json.dumps(m, indent=2, default=str) + "\n")
+    return path
+
+
 def write_export(txns: pd.DataFrame, opening_balance: float, layout: str, out_dir: str | Path,
-                 start=None, end=None, name: str | None = None) -> Export:
+                 start=None, end=None, name: str | None = None, manifest: dict | str | Path | None = None) -> Export:
     """Write one account's transactions from ``start`` to ``end`` (default: all) as a CSV export.
 
     ``txns`` is one account in the project schema (account_id, date, amount, description);
     ``opening_balance`` is its balance before its first transaction. The file is named
-    ``<name or account id>_<layout>_<start>_<end>.csv``.
+    ``<name or account id>_<layout>_<start>_<end>.csv``. With ``manifest`` (the generator's,
+    see ``copy_manifest``), ``manifest.json`` is written beside it, so it can be imported.
     """
     if layout not in LAYOUTS:
         raise ValueError(f"unknown layout {layout!r}; expected one of {', '.join(LAYOUTS)}")
@@ -148,12 +178,14 @@ def write_export(txns: pd.DataFrame, opening_balance: float, layout: str, out_di
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     path = out / f"{name or acct}_{layout}_{start.date()}_{end.date()}.csv"
+    if manifest is not None:
+        copy_manifest(manifest, out)
     with path.open("w", newline="") as f:
         csv.writer(f).writerows(_rows(layout, w, opening, start, end))
     return Export(path, layout, acct, start, end, len(w), opening, round(opening + float(w["amount"].sum()), 2))
 
 
 def write_all(txns: pd.DataFrame, opening_balance: float, out_dir: str | Path, start=None, end=None,
-              name: str | None = None) -> dict[str, Export]:
+              name: str | None = None, manifest: dict | str | Path | None = None) -> dict[str, Export]:
     """The same history in every layout."""
-    return {lay: write_export(txns, opening_balance, lay, out_dir, start, end, name) for lay in LAYOUTS}
+    return {lay: write_export(txns, opening_balance, lay, out_dir, start, end, name, manifest) for lay in LAYOUTS}
