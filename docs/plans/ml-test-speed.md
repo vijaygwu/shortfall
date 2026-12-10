@@ -1,6 +1,6 @@
 # Plan: faster tests after step 9a
 
-Date: 2026-12-10 · Status: done, pending review · Branch: `ml/test-speed`, based on `ml/one-pool` (#14)
+Date: 2026-12-10 · Status: done locally, CI unchanged, pending review · Branch: `ml/test-speed`, based on `ml/one-pool` (#14)
 
 Step 9a made the tests build the reference calibration for real, which costs about 3
 seconds a date. Locally the suite went from 40 seconds to 133, and CI's test job went from
@@ -25,6 +25,9 @@ No forecast number changes, and no test is dropped or weakened.
 | | Before | After |
 |---|---|---|
 | Local suite (206 tests) | 133 s | 66 s |
-| CI test job | 13 min 55 s (#14) | in the PR |
+| CI test job | 13 min 55 s (#14) | 14 min 32 s (#18): no gain |
 
-CI's runner has fewer cores, so the parallel part gains less there.
+**CI did not get faster.** The local gain comes from parallel work and from not
+repeating it across processes; CI's runner has few cores, and the job's time is spent
+elsewhere. Where it goes has not been measured yet: the next step is `--durations=20`
+in the CI job, then a decision on what to cache.
