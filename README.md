@@ -191,8 +191,10 @@ automatically until you turn it on (step 5).
    `RAILWAY_IAC_ENABLED` to `true`. The `Railway config` workflow then posts a plan on
    pull requests that touch `.railway/` and applies the reviewed plan when they merge.
 
-To type-check the config after editing it: `npm install && npm run typecheck`
-(Node is only for this; the app is Python).
+To type-check the config after editing it: `npm ci --ignore-scripts && npm run typecheck`
+(Node is only for this; the app is Python). `npm ci` installs exactly `package-lock.json`;
+to change a version, edit `package.json` and run
+`npm install --package-lock-only --ignore-scripts` (docs/plans/infra-pin-rest.md).
 
 Two things to know once it is live:
 

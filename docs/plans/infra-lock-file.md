@@ -119,10 +119,9 @@ locally and 274 passed in the `test` container. The runtime image builds from
 - **The Docker Table A run took 53 minutes** against 78 seconds on the laptop, while
   another container was using the same 8 GB Docker VM. The VM's 8 GB is also why the gate
   stays on the laptop (it peaks at about 28 GB).
-- **Still open in FR-A3:** an npm lock file for `.railway`, actions pinned by commit,
-  base images pinned by digest, and update pull requests. The base image
-  `python:3.12-slim` also supplies pip and Python itself, so a new 3.12 patch can still
-  arrive on rebuild until it is pinned by digest.
+- **The rest of FR-A3** (an npm lock file for `.railway`, actions pinned by commit, base
+  images pinned by digest, update pull requests) is in `infra-pin-rest.md`. With the base
+  image pinned by digest, a new 3.12 patch or pip no longer arrives on rebuild.
 - **Making ETS agree too** would need the same BLAS on both: run on the laptop inside the
   container (as recommended above), or install numpy's OpenBLAS macOS wheel on the
   laptop. Neither is done here.
