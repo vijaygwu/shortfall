@@ -906,7 +906,7 @@ and the first two parts of 11.
     **(b) decided 2026-12-09:** the set's own dates, and built (PR #6, PR #7).
     `reference_population(start, end)` in `forecast/reference.py`; `run.py` passes the
     participant's first and last transaction dates.
-    **Changed by step 9a (proposed, for your review):** the dates are fixed in
+    **Changed by step 9a, decided 2026-12-10 (PR #14 merged, accepted on Table A):** the dates are fixed in
     `synth_reference.yaml`, 2026-06-01 for 180 days, the dates of every set made from the
     hard and gate configs. A participant's own first and last dates gave a late opener a
     different pool than the batch, so the two roads could not agree. `run.py` now refuses
