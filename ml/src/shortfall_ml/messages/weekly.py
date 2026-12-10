@@ -36,6 +36,8 @@ def weekly_message(account_id: str, result: ForecastResult, alert_row: pd.Series
     lines.append(f"- Likely lowest balance: {_money(low50)}; in a bad case: {_money(low10)} "
                  f"around {_day(alert_row['low_date'])}.")
     lines.append(f"- Chance of going below $0 in the next 7 days: {alert_row['prob_short']:.0%}.")
+    if "prob_short_14" in alert_row:
+        lines.append(f"- Chance of going below $0 in the next 14 days: {alert_row['prob_short_14']:.0%}.")
 
     if not bills.empty:
         items = ", ".join(f"{r.merchant.title()} {_money(-r.amount)} ({_day(r.date)})"
@@ -49,8 +51,9 @@ def weekly_message(account_id: str, result: ForecastResult, alert_row: pd.Series
         lines.append("- No regular paycheck detected; your income here is irregular.")
 
     lines.append("")
-    warn = bool(alert_row["alert"] or alert_row.get("alert_14", False))
-    when = "this week" if alert_row["alert"] else "next week"
+    # One rule (Stage A, decision 3b): "Heads up" on the 7-day chance only. The 14-day
+    # chance is the plain line above; when it is high, "on track" covers 7 days, not 14.
+    warn = bool(alert_row["alert"])
     if warn and pd.notna(alert_row["first_short"]):
         after = pay[pay["date"] > alert_row["first_short"]]
         until = f" until {_day(after.sort_values('date').iloc[0].date)}" if not after.empty else ""
@@ -61,7 +64,9 @@ def weekly_message(account_id: str, result: ForecastResult, alert_row: pd.Series
         lines.append(f"Heads up: you may be {size} around {_day(alert_row['first_short'])}. "
                      f"Moving a bill or holding back spending{until} would help.")
     elif warn:
-        lines.append(f"Heads up: money looks tight {when}. Keep an eye on everyday spending.")
+        lines.append("Heads up: money looks tight this week. Keep an eye on everyday spending.")
+    elif alert_row.get("alert_14", False):
+        lines.append("You look on track for the next 7 days. The week after is less certain.")
     else:
         lines.append("You look on track for the next two weeks.")
     return "\n".join(lines)

@@ -46,7 +46,8 @@ def seed(engine):
             for k in range(1, 15)
         ])
         c.execute(insert(db.alerts), [
-            dict(customer_id="c001", as_of=TODAY, prob_short_7=0.12, prob_short_14=0.34, alert=False,
+            # 0.12 over 7 days is above the 0.10 rule: a 7-day alert (decision 3b).
+            dict(customer_id="c001", as_of=TODAY, prob_short_7=0.12, prob_short_14=0.34, alert=True,
                  alert_14=True, low_point_p50=10.0, low_point_p10=-270.0,
                  low_date=TODAY + dt.timedelta(days=14), message=MESSAGE),
             dict(customer_id="c002", as_of=TODAY, prob_short_7=0.0, prob_short_14=0.01, alert=False,

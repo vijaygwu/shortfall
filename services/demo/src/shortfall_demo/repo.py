@@ -32,7 +32,7 @@ def list_customers(engine: Engine) -> list[dict[str, Any]]:
             d = dict(r)
             d["balance"] = _balance(c, r["id"], r["opening_balance"], t)
             a = _latest_alert(c, r["id"], t)
-            d["alert"] = bool(a and (a["alert"] or a["alert_14"]))
+            d["alert"] = bool(a and a["alert"])  # the one rule: the 7-day chance (Stage A, decision 3b)
             d["prob_short_14"] = a["prob_short_14"] if a else None
             out.append(d)
         return out

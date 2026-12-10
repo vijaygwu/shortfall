@@ -94,7 +94,7 @@ def test_reliability_bins():
 @pytest.fixture(scope="module")
 def tiny_report(tmp_path_factory):
     out = tmp_path_factory.mktemp("gate") / "report.md"
-    base = ["--seed", "11", "--seed", "12", "--n-accounts", "12", "--n-sims", "30", "--threshold", "0.1", "--jobs", "4",
+    base = ["--seed", "11", "--seed", "12", "--n-accounts", "12", "--n-sims", "30", "--jobs", "4",
             "--out", str(out)]
     return S.main(base), S.main([*base, "--held-out"]), out
 
@@ -107,6 +107,7 @@ def test_report_labels_and_held_out_rule(tiny_report):
         assert "It says nothing about real people." in md
         assert "## Table A" in md and "Control coverage by income type" in md and "Recurring detection" in md
         assert "0.10 on the 7-day chance, applied unchanged" in md and "seed 20261208" in md
+        assert "(the one alert rule). Check: this run's control group would pick" in md
     assert "## Table B" not in plain and "Tipped" not in plain and "all accounts |" not in plain
     assert "## Table B" in held and "Tipped (held out)" in held and "all accounts |" in held
     assert out.read_text() == held

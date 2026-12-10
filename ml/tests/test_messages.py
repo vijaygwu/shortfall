@@ -29,14 +29,18 @@ def test_message_warns_before_a_shortfall_this_week():
     assert "Moving a bill or holding back spending until Tue Sep 15 would help." in msg
 
 
-def test_message_warns_about_next_week_too():
+def test_next_week_is_a_line_not_a_warning():
+    # Decision 3(b): "Heads up" on the 7-day chance only; the 14-day chance is a plain line.
     r, row, streams = _toy(opening=500.0, as_of="2026-08-24")   # rent lands on day 8
     assert not row["alert"] and row["alert_14"]
     msg = weekly_message("a", r, row, streams)
-    assert "short (up to $400 in a bad case) around Tue Sep 1" in msg and "on track" not in msg
+    assert "Heads up" not in msg and "on track for the next two weeks" not in msg
+    assert f"Chance of going below $0 in the next 14 days: {row['prob_short_14']:.0%}." in msg
+    assert "You look on track for the next 7 days. The week after is less certain." in msg
 
 
 def test_message_reassures_when_on_track():
     r, row, streams = _toy(opening=3000.0, as_of="2026-08-28")
     msg = weekly_message("a", r, row, streams)
-    assert "You look on track" in msg and "Heads up" not in msg
+    assert "You look on track for the next two weeks." in msg and "Heads up" not in msg
+    assert "Chance of going below $0 in the next 14 days: 0%." in msg
