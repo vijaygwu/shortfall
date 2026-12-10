@@ -10,6 +10,12 @@ Examples:
     "ACME STAFFING PAYROLL PPD ID: 4821937" -> "ACME STAFFING PAYROLL"
     "NETFLIX.COM 866-579"                  -> "NETFLIX.COM"
     "SQ *TACO TRUCK"                        -> "TACO TRUCK"
+    "Card Purchase POS DEBIT ALDI 29693"    -> "ALDI"   (payment-app layout, below)
+
+The payment-app layout (``L6``) has no description column: the importer rebuilds one
+from the transaction type, the notes and the sender or receiver, so every description
+starts with the type. ``_APP_TYPE`` takes it off first, so the same purchase gives the
+same merchant in every layout (Stage A, step 6).
 """
 from __future__ import annotations
 
@@ -17,6 +23,8 @@ import re
 
 import pandas as pd
 
+_APP_TYPE = re.compile(r"^(CARD PURCHASE|DEPOSIT RECEIVED|PAYMENT SENT|PAYMENT RECEIVED|"
+                       r"TRANSFER SENT|TRANSFER RECEIVED|P2P SENT|P2P RECEIVED)\s+")
 _PREFIXES = re.compile(r"^(POS DEBIT|DEBIT CARD PURCHASE|ACH DEBIT|CHECKCARD|PURCHASE AUTHORIZED ON)\s+")
 _SQUARE = re.compile(r"^(SQ|SQU|TST)\s*\*\s*")
 _ACH_ID = re.compile(r"\s+(PPD|CCD|WEB)\s+ID:?\s*\S+.*$")
@@ -40,6 +48,7 @@ ALIASES = {
 
 def normalize(description: str) -> str:
     s = (description or "").upper().strip()
+    s = _APP_TYPE.sub("", s)
     s = _PREFIXES.sub("", s)
     s = _SQUARE.sub("", s)
     s = _ACH_ID.sub("", s)
