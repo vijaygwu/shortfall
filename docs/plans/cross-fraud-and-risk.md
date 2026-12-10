@@ -483,6 +483,7 @@ its decision 11). FR-A7 and FR-B12 are this file's controls for the first.
 
 - [ ] **1.** Confirm two-factor sign-in on your GitHub and Railway accounts, and that `main`
   requires your review and passing CI. Due 2026-12-10 (the Stage A plan's decision 9).
+  **Part decided 2026-12-10** (the Stage A plan's decision 9): `main` requires passing CI and no review; GitHub cannot enforce it on this private repository without GitHub Pro, so the merge rule keeps it. Two-factor sign-in is still to confirm.
 - [x] **2.** A standing rule: no agent holds the Railway token or a vendor key. And whether
   the Railway workflow is ever turned on, since its plan job puts the token in reach of a
   pull request before your review (FR-A2). **Decided 2026-12-09:** the rule stands, and the
