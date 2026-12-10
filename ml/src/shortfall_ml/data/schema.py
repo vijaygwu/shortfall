@@ -1,9 +1,10 @@
-"""The transaction schema shared by synthetic data and real participant exports.
+"""The transaction schema shared by the generator's tables and the exports imported from them.
 
-Every source (synthetic generator, bank CSV export, aggregator) is converted to this
+Every source (the synthetic generator, a bank-style CSV export the export writer made
+from it, a simulated or sandbox aggregator in later stages) is converted to this
 shape before any modelling code sees it:
 
-    account_id   str        stable id for one person's account
+    account_id   str        stable id for one synthetic account
     date         datetime64 posting date (day resolution)
     amount       float      signed dollars: + money in, - money out
     description  str        raw bank description, e.g. "NETFLIX.COM 866-579"

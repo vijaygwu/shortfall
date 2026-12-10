@@ -1,3 +1,5 @@
+> No longer applies (decision 0003). Kept as a record.
+
 # Stage A participant consent and privacy note (DRAFT — have a lawyer review)
 
 Status: placeholder for the one-page note participants read before sharing data.

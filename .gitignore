@@ -1,4 +1,4 @@
-# --- Data: never committed (real participant data must never enter git) ---
+# --- Data: never committed. All of it is generated (decision 0003); no real person's data, ever ---
 /data/
 *.csv
 *.parquet
