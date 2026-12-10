@@ -65,7 +65,9 @@ Two limits of T5e:
 - **Rounding.** A dollar figure that `run.py` prints from an unrounded number may differ
   by $1 from the cent-rounded record when the value is within a cent of half a dollar.
   The check accepts either neighbour there. Low points and the warning's sizes come from
-  values already rounded to the cent, so they must match exactly. Two days can tie for
+  values already rounded to the cent, so they must match exactly. (Amended in step 11, `ml-gate.md`: they are rounded twice, by numpy
+  and by Python, and the seed-11 rehearsal found one a cent apart; the check now accepts
+  one cent either way.) Two days can tie for
   the low point at the cent; then either day is accepted.
 - **The "until" day.** The "until <day>" in a warning is the first pay after the short
   day. The record keeps only the first pay. When that pay falls before the short day,

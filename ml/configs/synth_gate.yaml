@@ -1,0 +1,45 @@
+# The Stage A gate set (stage-a-concierge-forecasts.md, section 2 and step 11): the hard
+# config's income mix, spending and scenarios at 12,000 accounts (decision 5), over the
+# reference population's dates, 2026-06-01 for 180 days (16 forecast Thursdays,
+# 2026-07-30 to 2026-11-12).
+#
+# The seed is left empty on purpose. The founder picks it on 2026-12-21, after the tag,
+# and the gate command takes it as --seed:
+#   python -m shortfall_ml.eval.gate --seed N --jobs 8 --out <folder outside the repo>
+# The command refuses 42, 4242, 1207 and 11-17 (the standard, reference and development
+# seeds) unless run with --rehearsal, which marks every output as a rehearsal.
+#
+# Every field but the seed equals synth_hard.yaml at 12,000 accounts, so a gate set and
+# `--config ml/configs/synth_hard.yaml --n-accounts 12000` with the same seed share one
+# dataset id (tests/test_gate.py checks this).
+# All users are synthetic, permanently (docs/decisions/0003-synthetic-users-only.md).
+seed: null
+n_accounts: 12000
+start_date: "2026-06-01"
+days: 180
+
+persona_mix:
+  gig: 0.25
+  hourly: 0.25
+  freelance: 0.12
+  two_jobs: 0.08
+  salaried: 0.12
+  tipped: 0.09      # held out: payroll plus cash tips
+  seasonal: 0.09    # held out: hours follow the calendar
+
+spend_ratio_low: 0.75
+spend_ratio_high: 1.02
+shock_daily_prob: 0.004
+shock_min: 200
+shock_max: 1200
+overdraft_fee: 35.0
+
+scenarios:
+  income_drop: 0.2
+  job_loss: 0.2
+  pay_delay: 0.2
+  rent_increase: 0.2
+  new_bill: 0.2
+  bnpl: 0.2
+  shock_cluster: 0.2
+  cold_start: 0.2

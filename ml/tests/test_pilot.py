@@ -101,6 +101,16 @@ def test_a_wrong_figure_or_a_wrong_heads_up_is_caught(replayed):
     assert pilot.check_message(msg + "\nYou look on track for the next two weeks.", short)["track"]
 
 
+def test_a_low_point_rounded_twice_may_differ_by_one_cent():
+    """The message rounds the lowest P50 with numpy, the record each day with Python: at a
+    half cent they can part by one cent (seed 11 at gate size). A dollar off is still caught."""
+    assert pilot._money_ok("-$3,718", -3718.51, cents_only=True)       # -3718.50 prints $3,718
+    assert pilot._money_ok("-$3,719", -3718.51, cents_only=True)
+    assert not pilot._money_ok("-$3,717", -3718.51, cents_only=True)
+    assert not pilot._money_ok("-$3,720", -3718.51, cents_only=True)
+    assert not pilot._money_ok("-$3,718", -3718.62, cents_only=True)
+
+
 def test_too_few_accounts_of_a_type_is_said_plainly():
     accounts = pd.DataFrame({"account_id": [f"acct_{i:04d}" for i in range(1, 15)],
                              "persona": ["gig"] * 8 + ["hourly"] * 6})

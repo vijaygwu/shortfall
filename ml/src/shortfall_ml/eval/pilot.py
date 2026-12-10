@@ -367,7 +367,10 @@ def _money_ok(text: str, value: float, cents_only: bool = False) -> bool:
     if text == _money_text(value):
         return True
     if cents_only:
-        return False
+        # Low points and warning sizes are rounded to the cent twice: ``risk.shortfall_alerts``
+        # rounds the lowest P50 with numpy, the record rounds each day with Python's round. At
+        # a half cent the two can differ by one cent (seed 11 at gate size: 1 of 6,584 messages).
+        return any(text == _money_text(round(value + e, 2)) for e in (-0.01, 0.01))
     return any(text == _money_text(value + e) for e in (-0.006, 0.006))
 
 
