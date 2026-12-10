@@ -9,8 +9,12 @@ import math
 import pandas as pd
 import pytest
 
+from shortfall_ml.data.exporters import copy_manifest
 from shortfall_ml.data.importers import (BankImportError, main, merge_into, parse_amount, parse_dates,
                                          read_export, write_participant)
+from shortfall_ml.data.synth import SynthConfig, dataset_id, manifest
+
+DATASET = dataset_id(SynthConfig())
 
 EXPECTED_AMOUNTS = [-900.00, 1200.00, -15.49]
 
@@ -144,13 +148,15 @@ def test_merge_keeps_existing_days_and_adds_new_ones(tmp_path):
 def test_write_participant_and_reimport_is_idempotent(tmp_path):
     res = read_export(_write(tmp_path, CHASE), "p01")
     out = tmp_path / "participants" / "p01"
-    write_participant(res, out)
-    summary = write_participant(res, out)
+    write_participant(res, out, DATASET)
+    summary = write_participant(res, out, DATASET)
     assert summary["transactions"] == 3 and summary["opening_balance"] == pytest.approx(1200.0)
     accounts = pd.read_csv(out / "accounts.csv")
     assert list(accounts.columns) == ["account_id", "opening_balance"]
 
 
-def test_cli_rejects_names_as_participant_ids(tmp_path):
+def test_cli_rejects_names_as_participant_ids(tmp_path, capsys):
+    copy_manifest(manifest(SynthConfig(), {}), tmp_path)   # so only the name can stop it
     with pytest.raises(SystemExit):
         main([str(_write(tmp_path, CHASE)), "--participant", "Jane Doe", "--out", str(tmp_path)])
+    assert "not a name" in capsys.readouterr().err

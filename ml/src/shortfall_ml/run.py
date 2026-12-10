@@ -2,24 +2,32 @@
 
     python -m shortfall_ml.run --participant p01 [--as-of 2026-12-08] [--threshold 0.5]
 
-Reads data/participants/<id>/{transactions,accounts}.csv (written by
-shortfall_ml.data.importers). Prints what was detected, the 14-day range and the
-message; ``--save`` also writes them to data/participants/<id>/forecasts/<date>.txt.
+Reads data/participants/<id>/{transactions,accounts,dataset}.{csv,json} (written by
+shortfall_ml.data.importers). Prints the dataset, what was detected, the 14-day range and
+the message. ``--save`` also writes them to data/participants/<id>/forecasts/<date>.txt,
+and the numbers to <date>.json (the forecast record), where <date> is the forecast date.
+A saved forecast is never overwritten.
+
+A folder with no dataset id (``dataset.json``) is not forecast: only data the generator
+wrote is used (Stage A, step 4; decision 12).
 """
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import pandas as pd
 
 from .clean import add_merchant
 from .data import daily_balances, load_accounts, load_transactions
+from .data.importers import participant_dataset_id
+from .data.synth import code_commit
 from .forecast import simulate_forecast
 from .forecast.reference import FORECAST_SEED, FORECAST_SIMS, reference_id, reference_pool, reference_scale
 from .income import income_profile
 from .messages import weekly_message
-from .recurring import detect_recurring
+from .recurring import detect_recurring, scheduled_flows
 from .risk import DEFAULT_THRESHOLD, alerts
 
 def forecast_participant(folder: str | Path, as_of: str | None = None, threshold: float = DEFAULT_THRESHOLD,
@@ -28,6 +36,7 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     report's row: both pool over the one reference population (``forecast.reference``)
     and draw the same paths from the account's own streams."""
     folder = Path(folder)
+    dataset = participant_dataset_id(folder)   # stops (ValueError) when it is missing
     txns = add_merchant(load_transactions(folder / "transactions.csv"))
     accounts = load_accounts(folder / "accounts.csv")
     acct = accounts["account_id"].iloc[0]
@@ -36,7 +45,7 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     if as_of < first:
         # Nothing to forecast from: say so, and write no message (Stage A, step 5).
         return {"account_id": acct, "as_of": as_of, "history_days": 0, "first_date": first,
-                "result": None, "message": None}
+                "dataset_id": dataset, "result": None, "message": None}
     txns = txns[txns["date"] <= as_of]
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
@@ -51,8 +60,68 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
         "streams": streams[streams["account_id"] == acct],
         "income": income_profile(txns, streams, as_of, weeks=min(8, max(2, len(balances) // 7))).loc[acct],
         "result": result, "alert": table.loc[acct], "reference_id": reference_id(),
+        "dataset_id": dataset, "threshold": threshold, "n_paths": n_sims,
         "message": weekly_message(acct, result, table.loc[acct], streams),
     }
+
+
+def dataset_line(f: dict) -> str:
+    """The first line of every printed and saved forecast: the label travels with the text."""
+    return f"Dataset {f['dataset_id']}: synthetic data, not a real person's account."
+
+
+def quoted_flows(f: dict, min_bill: float = 50.0, pay_lookahead_days: int = 35) -> tuple[list, list]:
+    """The bills and the next pay the message quotes, chosen as ``weekly_message`` does."""
+    dates = f["result"].dates   # f["streams"] holds this account's streams only
+    upcoming = scheduled_flows(f["streams"], dates[0], len(dates))
+    bills = upcoming[(upcoming["kind"] == "bill") & (upcoming["amount"] <= -min_bill)].sort_values("date")
+    later = scheduled_flows(f["streams"], dates[0], pay_lookahead_days)
+    pay = later[later["kind"] == "income"].sort_values("date").head(1)
+    row = lambda r: {"merchant": r.merchant, "amount": round(float(r.amount), 2),  # noqa: E731
+                     "date": str(pd.Timestamp(r.date).date())}
+    return [row(r) for r in bills.itertuples()], [row(r) for r in pay.itertuples()]
+
+
+def forecast_record(f: dict) -> dict:
+    """What ``<date>.json`` holds: the numbers behind the saved message (Stage A, section 6)."""
+    acct, r, a = f["account_id"], f["result"], f["alert"]
+    bills, pay = quoted_flows(f)
+    return {
+        "participant_id": acct,
+        "forecast_date": str(f["as_of"].date()),
+        "history_days": int(f["history_days"]),
+        "balance_today": round(float(f["balance_today"]), 2),
+        "days": [{"date": str(d.date()), "p10": round(float(r.p10.loc[acct, d]), 2),
+                  "p50": round(float(r.p50.loc[acct, d]), 2), "p90": round(float(r.p90.loc[acct, d]), 2)}
+                 for d in r.dates],
+        "chance_short_7": float(r.prob_short_7.loc[acct]),
+        "chance_short_14": float(r.prob_short_14.loc[acct]),
+        "rule": {"threshold": float(f["threshold"]), "on": "chance_short_7"},
+        "warned": bool(a["alert"]),
+        "bills_quoted": bills,
+        "pay_quoted": pay,
+        "n_paths": int(f["n_paths"]),
+        "commit": code_commit(),
+        "dataset_id": f["dataset_id"],
+        "reference_id": f["reference_id"],
+    }
+
+
+def save(f: dict, text: str, folder: Path) -> tuple[Path, Path]:
+    """Write ``forecasts/<forecast date>.txt`` and ``.json``. Never overwrites a saved forecast."""
+    dest = folder / "forecasts"
+    dest.mkdir(exist_ok=True)
+    day = f["as_of"].date()
+    txt, rec = dest / f"{day}.txt", dest / f"{day}.json"
+    there = [p for p in (txt, rec) if p.exists()]
+    if there:
+        raise FileExistsError(f"not saved: {there[0]} exists, and a saved forecast is never overwritten")
+    record = json.dumps(forecast_record(f), indent=2) + "\n"
+    with txt.open("x") as out:
+        out.write(text + "\n")
+    with rec.open("x") as out:
+        out.write(record)
+    return txt, rec
 
 
 def no_history_text(f: dict) -> str:
@@ -101,16 +170,16 @@ def main(argv: list[str] | None = None) -> None:
         f = forecast_participant(folder, args.as_of, args.threshold)
     except ValueError as e:
         raise SystemExit(str(e)) from None
-    out = render(f)
+    out = dataset_line(f) + "\n" + render(f)
     print(out)
     if args.save and f["result"] is None:
         print("\nnothing saved: no forecast was made")
     elif args.save:
-        dest = folder / "forecasts"
-        dest.mkdir(exist_ok=True)
-        path = dest / f"{pd.Timestamp(args.as_of).date() if args.as_of else 'latest'}.txt"
-        path.write_text(out + "\n")
-        print(f"\nsaved to {path}")
+        try:
+            txt, rec = save(f, out, folder)
+        except FileExistsError as e:
+            raise SystemExit(str(e)) from None
+        print(f"\nsaved to {txt} and {rec.name}")
 
 
 if __name__ == "__main__":

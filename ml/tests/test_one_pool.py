@@ -12,7 +12,8 @@ import pytest
 
 from shortfall_ml.clean import add_merchant
 from shortfall_ml.data import daily_balances, daily_net_flow
-from shortfall_ml.data.synth import SynthConfig, generate
+from shortfall_ml.data.importers import write_dataset_id
+from shortfall_ml.data.synth import SynthConfig, dataset_id, generate
 from shortfall_ml.eval.backtest import origins, run_backtest
 from shortfall_ml.forecast.reference import FORECAST_SEED, FORECAST_SIMS
 from shortfall_ml import run
@@ -35,6 +36,7 @@ def both_roads(tmp_path_factory):
         (root / a).mkdir()
         t["transactions"][t["transactions"]["account_id"] == a].to_csv(root / a / "transactions.csv", index=False)
         t["accounts"][t["accounts"]["account_id"] == a].to_csv(root / a / "accounts.csv", index=False)
+        write_dataset_id(root / a, dataset_id(cfg))
     return t, bal, bt, root
 
 

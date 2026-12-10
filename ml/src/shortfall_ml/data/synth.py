@@ -466,7 +466,8 @@ def dataset_id(cfg: SynthConfig) -> str:
     return f"gen{GENERATOR_VERSION}-{config_hash(cfg)}-s{cfg.seed}"
 
 
-def _commit() -> str:
+def code_commit() -> str:
+    """The checked-out commit (12 characters), or "unknown" outside a git checkout."""
     try:
         return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True,
                               cwd=Path(__file__).resolve().parent, timeout=5).stdout.strip() or "unknown"
@@ -476,7 +477,7 @@ def _commit() -> str:
 
 def manifest(cfg: SynthConfig, tables: dict[str, pd.DataFrame]) -> dict:
     """What ``manifest.json`` holds: enough to regenerate the dataset exactly."""
-    return {"dataset_id": dataset_id(cfg), "generator_version": GENERATOR_VERSION, "commit": _commit(),
+    return {"dataset_id": dataset_id(cfg), "generator_version": GENERATOR_VERSION, "commit": code_commit(),
             "config_hash": config_hash(cfg), "seed": cfg.seed, "config": asdict(cfg),
             "rows": {name: len(df) for name, df in tables.items()}}
 
