@@ -1,0 +1,8 @@
+# The dev environment: the laptop venv, CI and the Docker dev image (test, app, jupyter).
+# Inputs only: the versions live in dev.lock. Regenerate with scripts/lock.sh.
+-e ./ml[dev]
+-e ./services/demo[dev]
+# The build backend, so `pip install --no-build-isolation -e ml -e services/demo` uses
+# pinned, hashed copies rather than whatever setuptools is newest that day.
+setuptools>=68
+wheel

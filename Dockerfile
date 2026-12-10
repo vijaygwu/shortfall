@@ -27,19 +27,18 @@ WORKDIR /app
 # ---------------------------------------------------------------------------
 FROM base AS dev
 
-# Dependencies first, so code changes do not reinstall them. Empty stub packages
-# stand in for the code while the dependencies install.
-COPY ml/pyproject.toml ml/pyproject.toml
-COPY services/demo/pyproject.toml services/demo/pyproject.toml
-RUN mkdir -p ml/src/shortfall_ml services/demo/src/shortfall_demo \
- && touch ml/src/shortfall_ml/__init__.py services/demo/src/shortfall_demo/__init__.py \
- && pip install -e "ml[dev]" -e "services/demo[dev]" \
- && rm -rf ml/src services/demo/src
+# Dependencies first, so code changes do not reinstall them: every version and hash
+# comes from requirements/dev.lock (FR-A3; regenerate with scripts/lock.sh), the same
+# file CI and the laptop venv install from. The lock is copied with its folder because
+# a test (ml/tests/test_lock.py) checks it against the two pyproject.toml files.
+COPY requirements requirements
+RUN pip install --require-hashes -r requirements/dev.lock
 
+# Then the code, editable, with no dependency resolution and the locked setuptools.
 COPY ml ml
 COPY services/demo services/demo
 COPY scripts scripts
-RUN pip install --no-deps -e ml -e services/demo \
+RUN pip install --no-deps --no-build-isolation -e ml -e services/demo \
  && mkdir -p data && chown -R app:app /app
 
 USER app
@@ -54,29 +53,19 @@ FROM base AS runtime-build
 RUN python -m venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
 
-# Dependencies first: read the runtime dependency lists straight from the two
-# pyproject.toml files (no dev extras; shortfall-ml itself comes from ./ml below).
-COPY ml/pyproject.toml /src/ml/pyproject.toml
-COPY services/demo/pyproject.toml /src/services/demo/pyproject.toml
-RUN python - <<'EOF' > /tmp/requirements.txt
-import tomllib
-for path in ("/src/ml/pyproject.toml", "/src/services/demo/pyproject.toml"):
-    with open(path, "rb") as f:
-        for dep in tomllib.load(f)["project"]["dependencies"]:
-            if not dep.startswith("shortfall-"):
-                print(dep)
-EOF
-RUN pip install -r /tmp/requirements.txt
+# Dependencies first, from requirements/runtime.lock: the runtime subset of dev.lock
+# (no dev extras), at the same versions and with hashes (FR-A3).
+COPY requirements/runtime.lock /src/requirements/runtime.lock
+RUN pip install --require-hashes -r /src/requirements/runtime.lock
 
-# Then the code, as regular (non-editable) installs; the source tree is not shipped.
-# Finally drop what a server never needs: the libraries' own test suites (~130 MB,
-# mostly pandas/scipy/statsmodels) and pip itself.
+# Then the code, as regular (non-editable) installs with no dependency resolution; the
+# source tree is not shipped. Finally drop what a server never needs: the libraries' own
+# test suites (~130 MB, mostly pandas/scipy/statsmodels), the build tools and pip itself.
 COPY ml /src/ml
 COPY services/demo /src/services/demo
-RUN pip install --no-deps /src/ml /src/services/demo \
+RUN pip install --no-deps --no-build-isolation /src/ml /src/services/demo \
  && find /opt/venv/lib/python3.12/site-packages -type d -name tests -prune -exec rm -rf {} + \
- && pip uninstall -y pip
-
+ && pip uninstall -y setuptools wheel pip
 
 # ---------------------------------------------------------------------------
 # runtime: the demo web app. Keep this the LAST stage (Railway's default target).

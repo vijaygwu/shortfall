@@ -1,0 +1,7 @@
+# The runtime image (the Dockerfile's last stage, the one Railway builds): runtime
+# dependencies only, no dev extras. Compiled with dev.lock as a constraint, so every
+# version here is the same as there. Regenerate with scripts/lock.sh.
+./ml
+./services/demo
+setuptools>=68
+wheel

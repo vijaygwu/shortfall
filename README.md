@@ -40,9 +40,15 @@ Later stages add more of `services/`, `app/` and `infra/` when they start
 
 ```bash
 python3.12 -m venv ml/.venv    # needs Python 3.12+ (brew install python@3.12)
-ml/.venv/bin/pip install -e "ml[dev]"
+ml/.venv/bin/pip install --require-hashes -r requirements/dev.lock   # pinned, as in CI and Docker
+ml/.venv/bin/pip install --no-deps --no-build-isolation -e ml -e services/demo
 ml/.venv/bin/pre-commit install
 ```
+
+Every Python dependency is pinned with hashes in `requirements/dev.lock` (and its runtime
+subset, `requirements/runtime.lock`, for the image Railway builds). After editing a
+`pyproject.toml`, run `scripts/lock.sh` and commit the locks; `ml/tests/test_lock.py`
+fails until they agree (FR-A3, `docs/plans/infra-lock-file.md`).
 
 ## Run Stage A on synthetic data
 

@@ -19,6 +19,7 @@ const build: BuildConfig = {
     "ml/src/**",
     "services/demo/pyproject.toml",
     "services/demo/src/**",
+    "requirements/runtime.lock",   // the image installs from it (FR-A3)
   ],
 };
 
