@@ -1,0 +1,70 @@
+# Update pull requests for every pinned input (FR-A3; docs/plans/infra-pin-rest.md).
+#
+# Dependabot pull requests are NEVER auto-merged: each is reviewed like any other change.
+# During the Stage A freeze (through 2026-12-22) none that touches an ml dependency
+# (requirements/, ml/) is merged; they wait until the freeze ends.
+# A version move that changes any gate digit goes in its own pull request with the
+# re-measured numbers (infra-lock-file.md, "How to regenerate").
+version: 2
+updates:
+  # Python: requirements/dev.in and runtime.in, compiled by uv into dev.lock and
+  # runtime.lock. If a pull request does not update both locks, ml/tests/test_lock.py fails
+  # in CI; rerun scripts/lock.sh on its branch.
+  - package-ecosystem: pip
+    directory: /requirements
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(pip)"
+
+  # npm: package.json and package-lock.json at the root, only for type-checking
+  # .railway/railway.ts. railway stays on the version the config is written against.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(npm)"
+    ignore:
+      - dependency-name: railway   # 3.20.x: the version railway.ts's option names follow
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Actions pinned by commit; Dependabot moves the SHA and the version comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(actions)"
+
+  # Base image of the Dockerfile (python:3.12-slim, pinned by digest).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(docker)"
+    ignore:
+      - dependency-name: python    # stay on 3.12 (the version CI uses); new digests only
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # Images in docker-compose.yml (postgres:18, pinned by digest).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "deps(compose)"
+    ignore:
+      - dependency-name: postgres  # stay on 18 (the Railway database); new digests only
+        update-types: ["version-update:semver-major"]

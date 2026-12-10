@@ -16,9 +16,9 @@ jobs:
       matrix:
         python-version: ["3.12"]  # 3.9 is end-of-life and no longer on GitHub runners
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -55,7 +55,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
         env:
           POSTGRES_USER: shortfall
           POSTGRES_PASSWORD: shortfall-ci
@@ -72,9 +72,9 @@ jobs:
       TEST_DATABASE_URL: postgresql://shortfall:shortfall-ci@localhost:5432/shortfall
       DEMO_CUSTOMERS: "5"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
           cache: pip
@@ -97,7 +97,7 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Build the runtime image
         run: docker build --target runtime -t shortfall:demo .
@@ -111,11 +111,14 @@ jobs:
   railway-config:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+      # npm ci installs exactly package-lock.json (versions and integrity hashes) and fails
+      # if it disagrees with package.json; --ignore-scripts runs no package's install
+      # scripts (FR-A3).
       - name: Type-check .railway/railway.ts
         run: |
-          npm install --no-audit --no-fund --ignore-scripts
+          npm ci --no-audit --no-fund --ignore-scripts
           npm run typecheck

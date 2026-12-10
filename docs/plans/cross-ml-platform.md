@@ -132,7 +132,7 @@ Built 2026-12-09 (`ml-dataset-id.md`): the version string, the dataset id, the m
 | Random draws | Every draw comes from a seeded generator, and the seed is printed with the result | Met: `simulate_forecast` and the backtest take a seed, and the generator takes the config seed |
 | Training, from ML-B3 | Deterministic settings in the training config (proposed): fixed seeds, LightGBM's `deterministic` mode with a fixed row-wise or column-wise build, one thread | Not built |
 | LLM text, from ML-B8 | An LLM call cannot be repeated. Every output is stored with its message row, and a number about LLM text is rebuilt from the stored outputs | Not built |
-| The machine | Gate numbers are made in the repo's `test` container, with its base image pinned by digest (FR-A3). In that image, on a laptop or in CI, they match to the last digit. Outside it they match to the digits a report prints: rates to 0.1 point, dollars to $1 (proposed). A wider gap is a bug to explain, never a new result | The image is pinned by tag, not by digest |
+| The machine | Gate numbers are made in the repo's `test` container, with its base image pinned by digest (FR-A3). In that image, on a laptop or in CI, they match to the last digit. Outside it they match to the digits a report prints: rates to 0.1 point, dollars to $1 (proposed). A wider gap is a bug to explain, never a new result Met: `python:3.12-slim` is pinned by digest in the `Dockerfile` (infra-pin-rest.md) |
 
 The check: the Stage A plan's gate command pins the seed-42 row in a test (FR-A9). A moved
 digit fails the build.
