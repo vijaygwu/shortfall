@@ -1,29 +1,40 @@
-"""Score forecasts separately on each harder scenario and held-out persona.
+"""Score forecasts separately on each harder scenario and held-out persona: the gate report.
 
 A scenario row covers the forecasts made from a week before it starts until it ends,
 on the accounts it was applied to: those are the forecasts it can make wrong. Cold
 start covers forecasts made after the account opened. Held-out personas cover all of
 their forecasts. The control group is accounts with no scenario and a default persona.
 
-The alert threshold is chosen on the control group only (most shortfalls caught with at
-most 1 false alarm per user per month) and then applied unchanged everywhere else, the
-way a threshold tuned on ordinary accounts would meet a harder month.
+``scenario_report`` is the older one-method table. With no threshold it picks one on the
+control group (most shortfalls caught with at most 1 false alarm per user per month).
 
-Run:  python -m shortfall_ml.eval.scenarios --config ml/configs/synth_hard.yaml
+``gate_report`` is the Stage A report (stage-a-concierge-forecasts.md, 7.3 and 7.5). It
+scores one or more seeds together with all three methods. It always prints Table A: the
+five default income types, 13 rows, with counts, 95% intervals resampled by account,
+ETS at the simulation's false-alarm rate, control coverage by income type, the
+reliability table and recurring-detection scores. Table B, the held-out income types and
+the rows that are not gated, prints only with ``--held-out``.
+
+Run:  python -m shortfall_ml.eval.scenarios --seed 1207 --threshold 0.10
+      python ml/scripts/acceptance_table.py      # Table A on the eight development seeds
 """
 from __future__ import annotations
 
 import argparse
 import time
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from ..clean.merchants import add_merchant
 from ..data.loaders import daily_balances, daily_net_flow
-from ..data.synth import HELD_OUT_PERSONAS, SynthConfig, generate
-from .backtest import run_backtest
-from .metrics import alert_metrics, choose_threshold, threshold_curve
+from ..data.synth import HELD_OUT_PERSONAS, PERSONAS, SynthConfig, dataset_id, generate
+from ..recurring.detect import detect_recurring, score_detection
+from .backtest import origins, run_backtest
+from .metrics import WEEKS_PER_MONTH, alert_metrics, choose_threshold, threshold_curve
 
 LEAD_DAYS = 7  # forecasts made this many days before a scenario starts still count toward it
 
@@ -92,27 +103,323 @@ def to_markdown(table: pd.DataFrame, threshold: float, method: str) -> str:
     return head + "\n".join(lines) + "\n"
 
 
-def main(argv: list[str] | None = None) -> None:
-    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    p.add_argument("--config", default="ml/configs/synth_hard.yaml")
-    p.add_argument("--method", default="simulation", choices=["simulation", "ets", "repeat_last_week"])
-    p.add_argument("--n-sims", type=int, default=500)
-    p.add_argument("--out", help="also write the markdown table to this file")
-    args = p.parse_args(argv)
+# ---------------------------------------------------------------------------------------------
+# The gate report (Stage A plan, step 1a)
 
-    t0 = time.perf_counter()
-    cfg = SynthConfig.from_yaml(args.config)
+SCENARIO_ROWS = ("income_drop", "job_loss", "pay_delay", "rent_increase", "new_bill", "bnpl")
+NOT_GATED = ("cold_start", "shock_cluster")
+TABLE_A = ("ALL", "control", "gig", "hourly", "freelance", "two_jobs", "salaried", *SCENARIO_ROWS)
+TABLE_B = ("ALL", "tipped", "seasonal", *NOT_GATED)
+LABELS = {"ALL": "All five types", "two_jobs": "Two jobs"}
+LABELS_B = {"ALL": "All forecasts", "tipped": "Tipped (held out)", "seasonal": "Seasonal (held out)",
+            "cold_start": "`cold_start` (not gated)", "shock_cluster": "`shock_cluster` (not gated)"}
+N_BOOT, BOOT_SEED = 2000, 20261208
+TOO_FEW = 100  # a rate behind fewer shortfalls prints "too few to judge" (ML-A3)
+LIMITATION = ("Measured on synthetic data (dataset {ids}). It shows the model handles our generator. "
+              "It says nothing about real people.")
+
+
+@dataclass
+class Scored:
+    """Every method's backtest rows for one or more seeds, keyed by ``key`` = "<seed>/<account>"."""
+    bt: pd.DataFrame          # run_backtest rows plus key, seed, persona
+    windows: pd.DataFrame     # scenario_windows rows plus key
+    detection: pd.DataFrame   # recurring-detection scores, one row per seed and account set
+    dataset_ids: list[str]
+
+
+def score_seed(cfg: SynthConfig, n_sims: int = 500, reference: bool = True) -> Scored:
+    """Generate one seed, backtest all three methods and keep what the report needs."""
     tables = generate(cfg)
     txns, accounts = add_merchant(tables["transactions"]), tables["accounts"]
     balances = daily_balances(txns, accounts, start=txns["date"].min(), end=txns["date"].max())
     net = daily_net_flow(txns, balances.index[0], balances.index[-1])[balances.columns]
-    bt = run_backtest(txns, balances, net, methods=(args.method,), n_sims=args.n_sims)
-    table, thr = scenario_report(bt, tables["labels_scenarios"], accounts, method=args.method)
-    md = to_markdown(table, thr, args.method)
+    ref = None
+    if reference:
+        from ..forecast.reference import reference_population
+        start = pd.Timestamp(cfg.start_date)
+        ref = reference_population(start, start + pd.Timedelta(days=cfg.days - 1))
+    bt = run_backtest(txns, balances, net, n_sims=n_sims, reference=ref)
+    bt = bt.merge(accounts[["account_id", "persona"]], on="account_id")
+    tag = str(cfg.seed)
+    bt.insert(0, "key", tag + "/" + bt["account_id"])
+    bt.insert(1, "seed", cfg.seed)
+    win = scenario_windows(tables["labels_scenarios"], accounts)
+    win.insert(0, "key", tag + "/" + win["account_id"])
+    return Scored(bt, win, _detection(cfg.seed, balances, txns, accounts, tables), [dataset_id(cfg)])
+
+
+def _detection(seed, balances, txns, accounts, tables) -> pd.DataFrame:
+    """Recurring detection against the true streams at the first forecast date (day 60)."""
+    as_of = origins(balances)[0]
+    rows = []
+    for name, ids in (("five default types", accounts.loc[accounts["persona"].isin(PERSONAS), "account_id"]),
+                      ("all accounts", accounts["account_id"])):
+        tx = txns[txns["account_id"].isin(set(ids))]
+        lab_tx = tables["labels_transactions"][tables["labels_transactions"]["txn_id"].isin(set(tx["txn_id"]))]
+        lab_rec = tables["labels_recurring"][tables["labels_recurring"]["account_id"].isin(set(ids))]
+        sc = score_detection(detect_recurring(tx[tx["date"] <= as_of]), tx, lab_tx, lab_rec, as_of=as_of)
+        rows.append({"seed": seed, "accounts": name, "as_of": as_of.date(), "detected": sc["detected"],
+                     "true_findable": sc["true_findable"], "precision": sc["precision"], "recall": sc["recall"],
+                     "cadence_accuracy": sc["cadence_accuracy"]})
+    return pd.DataFrame(rows)
+
+
+def _score_one(args):
+    cfg, n_sims, reference = args
+    return score_seed(cfg, n_sims, reference)
+
+
+def score_seeds(cfg: SynthConfig, seeds: list[int], n_sims: int = 500, reference: bool = True,
+                jobs: int = 1) -> Scored:
+    """``score_seed`` for each seed (in parallel with ``jobs`` > 1), combined. Results do not depend on ``jobs``."""
+    work = [(replace(cfg, seed=s), n_sims, reference) for s in seeds]
+    if jobs > 1 and len(work) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(work))) as ex:
+            parts = list(ex.map(_score_one, work))
+    else:
+        parts = [_score_one(w) for w in work]
+    return Scored(pd.concat([p.bt for p in parts], ignore_index=True),
+                  pd.concat([p.windows for p in parts], ignore_index=True),
+                  pd.concat([p.detection for p in parts], ignore_index=True),
+                  [i for p in parts for i in p.dataset_ids])
+
+
+def boot_ratio(num, den, key, n_boot: int = N_BOOT, seed: int = BOOT_SEED) -> tuple[float, float, int]:
+    """95% interval of sum(num) / sum(den) when accounts (``key``) are resampled with replacement.
+
+    Every call starts its own generator at ``seed``, so a row's interval does not depend on
+    which rows were printed before it. Returns (low, high, number of accounts).
+    """
+    g = pd.DataFrame({"n": np.asarray(num, float), "d": np.asarray(den, float), "k": np.asarray(key)}).groupby("k").sum()
+    if g.empty:
+        return float("nan"), float("nan"), 0
+    n, d = g["n"].to_numpy(), g["d"].to_numpy()
+    idx = np.random.default_rng(seed).integers(0, len(g), size=(n_boot, len(g)))
+    r = n[idx].sum(axis=1) / np.maximum(d[idx].sum(axis=1), 1e-12)
+    return float(np.quantile(r, 0.025)), float(np.quantile(r, 0.975)), len(g)
+
+
+def caught_at_false_alarm_rate(rows: pd.DataFrame, cap: float) -> float:
+    """Share of shortfalls caught at the threshold that catches the most while its false-alarm
+    rate (per user per month) is no higher than ``cap``. Used to put ETS at the simulation's rate."""
+    e = rows[rows["eligible"]]
+    p, y = e["prob_short_7"].to_numpy(), e["actual_short_7"].to_numpy().astype(bool)
+    if not y.sum():
+        return float("nan")
+    o = np.argsort(-p, kind="stable")
+    ps, ys = p[o], y[o]
+    tp, fp = np.cumsum(ys), np.cumsum(~ys)
+    last = np.r_[ps[1:] != ps[:-1], True]        # only cut between distinct stated chances
+    ok = last & (fp / len(e) * WEEKS_PER_MONTH <= cap + 1e-12)
+    return float(tp[ok].max() / ys.sum()) if ok.any() else 0.0
+
+
+def _groups(bt: pd.DataFrame, windows: pd.DataFrame, five_types_only: bool):
+    al = bt[bt["persona"].isin(PERSONAS)] if five_types_only else bt
+    sc = al.merge(windows[["key", "group", "lo", "hi"]], on="key")
+    sc = sc[(sc["as_of"] >= sc["lo"]) & (sc["as_of"] <= sc["hi"])]
+
+    def rows(g):
+        if g == "ALL":
+            return al
+        if g in PERSONAS or g in HELD_OUT_PERSONAS:
+            return al[al["persona"] == g]
+        return sc[sc["group"] == g]
+    return al, sc, rows
+
+
+def gate_table(bt: pd.DataFrame, windows: pd.DataFrame, threshold: float, groups=TABLE_A,
+               five_types_only: bool = True) -> pd.DataFrame:
+    """One row per group: counts, rates and their account-resampled intervals, and both baselines."""
+    _, _, rows = _groups(bt, windows, five_types_only)
+    out = []
+    for g in groups:
+        d = rows(g)
+        s, ets, rlw = (d[d["method"] == m] for m in ("simulation", "ets", "repeat_last_week"))
+        if s.empty:
+            continue
+        es = s[s["eligible"]]
+        y = es["actual_short_7"].astype(bool).to_numpy()
+        a = (es["prob_short_7"] >= threshold).to_numpy()
+        tp, n, fp = int((a & y).sum()), int(y.sum()), int((a & ~y).sum())
+        fa = fp / len(es) * WEEKS_PER_MONTH if len(es) else float("nan")
+        clo, chi, _ = boot_ratio(a & y, y, es["key"])
+        flo, fhi, _ = boot_ratio((a & ~y) * WEEKS_PER_MONTH, np.ones(len(es)), es["key"])
+        vlo, vhi, n_acc = boot_ratio(s["coverage"], np.ones(len(s)), s["key"])
+        out.append({"group": g, "accounts": n_acc, "forecasts": len(s), "shortfalls": n, "caught": tp,
+                    "caught_rate": tp / n if n else float("nan"), "caught_lo": clo, "caught_hi": chi,
+                    "false_alarms": fp, "fa_per_user_month": fa, "fa_lo": flo, "fa_hi": fhi,
+                    "coverage": s["coverage"].mean(), "coverage_lo": vlo, "coverage_hi": vhi,
+                    "mae": s["mae"].mean(),
+                    "ets_caught_same_fa": caught_at_false_alarm_rate(ets, fa) if len(ets) else float("nan"),
+                    "ets_mae": ets["mae"].mean() if len(ets) else float("nan"),
+                    "rlw_mae": rlw["mae"].mean() if len(rlw) else float("nan"),
+                    "too_few": n < TOO_FEW})
+    return pd.DataFrame(out).set_index("group")
+
+
+def control_by_type(bt: pd.DataFrame, windows: pd.DataFrame) -> pd.DataFrame:
+    """Simulation P10-P90 coverage of the control group, by income type (T3 and T4a)."""
+    _, sc, _ = _groups(bt, windows, five_types_only=True)
+    c = sc[(sc["group"] == "control") & (sc["method"] == "simulation")]
+    out = []
+    for name, d in [*((p, c[c["persona"] == p]) for p in PERSONAS), ("All control", c)]:
+        if d.empty:
+            continue
+        lo, hi, n = boot_ratio(d["coverage"], np.ones(len(d)), d["key"])
+        out.append({"type": name, "accounts": n, "forecasts": len(d),
+                    "shortfalls": int(d.loc[d["eligible"], "actual_short_7"].sum()),
+                    "coverage": d["coverage"].mean(), "coverage_lo": lo, "coverage_hi": hi})
+    return pd.DataFrame(out).set_index("type")
+
+
+def reliability(bt: pd.DataFrame, bins: int = 10) -> pd.DataFrame:
+    """Stated 7-day chance against what happened, in ``bins`` equal bins (ML-A5)."""
+    e = bt[(bt["method"] == "simulation") & bt["eligible"]]
+    b = np.minimum((e["prob_short_7"] * bins).astype(int), bins - 1)
+    t = e.groupby(b).agg(forecasts=("prob_short_7", "size"), stated=("prob_short_7", "mean"),
+                         happened=("actual_short_7", "mean"))
+    t.index = [f"{i / bins:.1f}–{(i + 1) / bins:.1f}" for i in t.index]
+    t.index.name = "stated chance"
+    t["gap_points"] = 100 * (t["stated"] - t["happened"])
+    return t
+
+
+@dataclass
+class GateReport:
+    threshold: float
+    threshold_chosen: bool
+    table_a: pd.DataFrame
+    control: pd.DataFrame
+    reliability_a: pd.DataFrame
+    table_b: pd.DataFrame | None
+    reliability_all: pd.DataFrame | None
+
+
+def gate_report(scored: Scored, threshold: float | None, held_out: bool = False) -> GateReport:
+    chosen = threshold is None
+    if chosen:
+        al, sc, _ = _groups(scored.bt, scored.windows, five_types_only=True)
+        control = sc[sc["group"] == "control"]
+        threshold = float(choose_threshold(threshold_curve(control, "simulation"), 1.0)["threshold"])
+    al, _, _ = _groups(scored.bt, scored.windows, five_types_only=True)
+    return GateReport(
+        threshold, chosen,
+        gate_table(scored.bt, scored.windows, threshold, TABLE_A, five_types_only=True),
+        control_by_type(scored.bt, scored.windows),
+        reliability(al),
+        gate_table(scored.bt, scored.windows, threshold, TABLE_B, five_types_only=False) if held_out else None,
+        reliability(scored.bt) if held_out else None)
+
+
+def _pct(v, digits=1):
+    return "n/a" if pd.isna(v) else f"{100 * v:.{digits}f}%"
+
+
+def _gate_md(t: pd.DataFrame, labels: dict) -> list[str]:
+    head = ("| Group | Accounts | Forecasts | Shortfalls | Caught | Share caught | 95% interval | False alarms "
+            "| False alarms / user / month (95%) | P10–P90 coverage (95%) | Mean error "
+            "| ETS: caught at the same false-alarm rate | ETS: mean error | Repeat last week: mean error |")
+    lines = [head, "|" + "---|" * head.count(" | ") + "---|"]
+    for g, r in t.iterrows():
+        name = labels.get(g, f"`{g}`" if g in SCENARIO_ROWS + NOT_GATED else g.replace("_", " ").capitalize())
+        if r["too_few"]:
+            share, ci, ets = "too few to judge", "—", "too few to judge"
+        else:
+            share = _pct(r["caught_rate"])
+            ci = f"{100 * r['caught_lo']:.0f}–{100 * r['caught_hi']:.0f}%"
+            ets = _pct(r["ets_caught_same_fa"])
+        lines.append(
+            f"| {name} | {int(r['accounts']):,} | {int(r['forecasts']):,} | {int(r['shortfalls']):,} | {int(r['caught']):,} | {share} | {ci} "
+            f"| {int(r['false_alarms']):,} | {r['fa_per_user_month']:.2f} ({r['fa_lo']:.2f}–{r['fa_hi']:.2f}) "
+            f"| {r['coverage']:.3f} ({r['coverage_lo']:.3f}–{r['coverage_hi']:.3f}) | ${r['mae']:,.0f} | {ets} "
+            f"| ${r['ets_mae']:,.0f} | ${r['rlw_mae']:,.0f} |")
+    return lines
+
+
+def _reliability_md(t: pd.DataFrame) -> list[str]:
+    lines = ["| Stated chance | Forecasts | Mean stated | Happened | Gap (points) |", "|---|---|---|---|---|"]
+    for b, r in t.iterrows():
+        lines.append(f"| {b} | {int(r['forecasts']):,} | {_pct(r['stated'])} | {_pct(r['happened'])} | {r['gap_points']:+.1f} |")
+    return lines
+
+
+def report_markdown(rep: GateReport, scored: Scored, seeds: list[int], reference: bool, n_sims: int) -> str:
+    ids = ", ".join(f"`{i}`" for i in scored.dataset_ids)
+    thr = (f"{rep.threshold:.2f}, chosen on this run's control group" if rep.threshold_chosen
+           else f"{rep.threshold:.2f} on the 7-day chance, applied unchanged to every row")
+    pool = ("the reference population (standard config, seed 4242, 300 accounts, the scored set's own dates)"
+            if reference else "pooled over the accounts being scored")
+    held = ("Table B, the held-out income types (tipped, seasonal) and the rows that are not gated, is printed "
+            "because `--held-out` was given. It decides nothing." if rep.table_b is not None else
+            "Held out: the tipped and seasonal income types are not in Table A, and Table B is printed only "
+            "with `--held-out` (Stage A plan, 7.5). Scenarios are not held out.")
+    L = ["# Gate report (synthetic data)", "", LIMITATION.format(ids=ids), "",
+         f"- Seeds: {', '.join(map(str, seeds))}. Methods: simulation ({n_sims} paths, seed 0), ETS, repeat last week.",
+         f"- Alert: {thr}.",
+         f"- Pooled shocks, income drops and range calibration: {pool}.",
+         f"- Intervals: {N_BOOT:,} resamples of accounts, seed {BOOT_SEED}. "
+         f"A share behind fewer than {TOO_FEW} shortfalls prints \"too few to judge\".",
+         "- ETS is put at the simulation's false-alarm rate in each row: the most ETS catches at any threshold "
+         "whose false-alarm rate is no higher.",
+         f"- {held}", "",
+         "## Table A: the acceptance set (synthetic data)", "",
+         "Accounts with one of the five default income types.", "", *_gate_md(rep.table_a, LABELS), "",
+         "## Control coverage by income type (synthetic data)", "",
+         "| Income type | Accounts | Forecasts | Shortfalls | P10–P90 coverage | 95% interval |", "|---|---|---|---|---|---|"]
+    for name, r in rep.control.iterrows():
+        label = name if name == "All control" else name.replace("_", " ").capitalize()
+        L.append(f"| {label} | {int(r['accounts']):,} | {int(r['forecasts']):,} | {int(r['shortfalls']):,} | {r['coverage']:.3f} "
+                 f"| {r['coverage_lo']:.3f}–{r['coverage_hi']:.3f} |")
+    L += ["", "## Reliability of the stated 7-day chance, Table A accounts (synthetic data)", "",
+          *_reliability_md(rep.reliability_a), ""]
+    det = scored.detection
+    det = det if rep.table_b is not None else det[det["accounts"] == "five default types"]
+    L += ["## Recurring detection at the first forecast date (synthetic data)", "",
+          "| Seed | Accounts | Date | Detected | True and findable | Precision | Recall | Cadence right |",
+          "|---|---|---|---|---|---|---|---|"]
+    for r in det.itertuples(index=False):
+        L.append(f"| {r.seed} | {r.accounts} | {r.as_of} | {r.detected:,} | {r.true_findable:,} | {r.precision:.3f} "
+                 f"| {r.recall:.3f} | {r.cadence_accuracy:.3f} |")
+    if rep.table_b is not None:
+        L += ["", "## Table B: held-out and ungated rows (synthetic data)", "", "All accounts.", "",
+              *_gate_md(rep.table_b, LABELS_B), "",
+              "## Reliability of the stated 7-day chance, all accounts (synthetic data)", "",
+              *_reliability_md(rep.reliability_all)]
+    return "\n".join(L) + "\n"
+
+
+def main(argv: list[str] | None = None) -> str:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--config", default="ml/configs/synth_hard.yaml")
+    p.add_argument("--seed", type=int, action="append", help="score this seed (repeat for several); default: the config's")
+    p.add_argument("--n-accounts", type=int, help="override the config's account count")
+    p.add_argument("--threshold", type=float,
+                   help="alert at this 7-day chance; default: choose one on the control group")
+    p.add_argument("--reference", choices=["population", "scored"], default="population",
+                   help="pool over the reference population (default) or over the accounts being scored")
+    p.add_argument("--n-sims", type=int, default=500)
+    p.add_argument("--held-out", action="store_true", help="also print Table B: held-out and ungated rows")
+    p.add_argument("--jobs", type=int, default=1, help="score seeds in parallel; results do not change")
+    p.add_argument("--out", help="also write the markdown report to this file")
+    args = p.parse_args(argv)
+
+    t0 = time.perf_counter()
+    cfg = SynthConfig.from_yaml(args.config)
+    if args.n_accounts:
+        cfg = replace(cfg, n_accounts=args.n_accounts)
+    seeds = args.seed or [cfg.seed]
+    scored = score_seeds(cfg, seeds, args.n_sims, args.reference == "population", args.jobs)
+    rep = gate_report(scored, args.threshold, args.held_out)
+    md = report_markdown(rep, scored, seeds, args.reference == "population", args.n_sims)
     print(md)
-    print(f"({cfg.n_accounts} accounts, {len(bt):,} forecasts, {time.perf_counter() - t0:.0f}s)")
+    n_fc = int((scored.bt["method"] == "simulation").sum())
+    print(f"({len(seeds)} seed(s) x {cfg.n_accounts} accounts, {n_fc:,} forecasts per method, "
+          f"{time.perf_counter() - t0:.0f}s)")
     if args.out:
         Path(args.out).write_text(md)
+    return md
 
 
 if __name__ == "__main__":
