@@ -191,7 +191,8 @@ public domain is attached. The Stage B plan asks the same question as its decisi
 7.2 removes every bank's and bank-owned network's name before its generator freeze and,
 until that decision, keeps other real merchant names as plain text. For finding 2, proposed:
 the bank names stay in the importer's existing code and tests as format labels, and no
-screen shows them (CO-B9). Everything the Stage A plan adds uses the neutral layout ids
+screen shows them (CO-B9). **Decided 2026-12-10: export layouts use the neutral labels
+L1–L7 everywhere** (`ml-layout-labels.md`). Everything the Stage A plan adds uses the neutral layout ids
 `L1`–`L7` whatever you decide. For finding 3: your decision.
 
 ## Stage B
@@ -493,10 +494,13 @@ row is in [cross-ml-platform.md](cross-ml-platform.md) (ML-S5; its decision 9).
   with invented ones in the Stage A plan's step 1b, with the lender names, under version
   1.2.0. **Decided 2026-12-10:** replace every real brand with invented names. Done in
   generator 1.3.0 (`ml-invented-names.md`): amounts, dates and Table A unchanged.
-- [ ] **2.** Export layouts: keep the bank names as format labels in the importer's existing
+- [x] **2.** Export layouts: keep the bank names as format labels in the importer's existing
   code and tests, with no screen showing them (proposed), or rename them there too. The
   Stage A plan's export writers do not wait for the answer: everything that plan adds uses
-  the neutral ids `L1`–`L7`. Due 2026-12-10, with decision 1.
+  the neutral ids `L1`–`L7`. Due 2026-12-10, with decision 1. **Decided 2026-12-10: export
+  layouts use the neutral labels L1–L7 everywhere.** Done in `ml-layout-labels.md`: the
+  importer, its tests, `test_run.py` and the README name no bank or app; detection and
+  Table A unchanged.
 - [ ] **3.** Demo display names: keep the 900 pairs, or switch to plainly invented surnames.
   Due before a public domain is attached; proposed: at the review on 2026-12-22.
 - [ ] **4.** Run the name search for "Shortfall" (CO-A7), and say whether you want a lawyer's

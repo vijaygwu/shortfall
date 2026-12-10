@@ -4,24 +4,25 @@ Every bank lays out its export differently. Instead of one rigid parser per bank
 importer finds the header row and maps columns by name, which covers the usual US
 checking-account exports and small variations of them:
 
-    Chase            Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #
-    Bank of America  summary lines, then Date, Description, Amount, Running Bal.
-                     (first row: "Beginning balance as of ...")
-    Wells Fargo      no header: date, amount, *, (blank), description
-    Capital One      Account Number, Transaction Description, Transaction Date,
-                     Transaction Type, Transaction Amount, Balance
-    Citi             Status, Date, Description, Debit, Credit
-    Cash App         Date, Transaction Type, Amount, Net Amount, Notes, Name of sender/receiver
-    anything else    a date column, a description column, and either a signed amount
-                     or separate debit/credit columns
+    L1   Details, Posting Date, Description, Amount, Type, Balance, Check or Slip #
+    L2   summary lines, then Date, Description, Amount, Running Bal.
+         (first row: "Beginning balance as of ...")
+    L3   no header: date, amount, *, (blank), description
+    L4   Account Number, Transaction Description, Transaction Date,
+         Transaction Type, Transaction Amount, Balance
+    L5   Status, Date, Description, Debit, Credit
+    L6   Date, Transaction Type, Amount, Net Amount, Notes, Name of sender/receiver
+         (the payment-app layout)
+    L7   anything else: a date column, a description column, and either a signed amount
+         or separate debit/credit columns
 
-The export writer (``data.exporters``) writes generated data in each of these layouts,
-as ``L1``-``L7``, so every one is tested end to end; no real export is ever imported. Use
-``--flip-sign`` if money in shows as negative.
+The labels are neutral layout ids, the same ones the export writer (``data.exporters``)
+uses: it writes generated data in each of these layouts, so every one is tested end to
+end; no real export is ever imported. Use ``--flip-sign`` if money in shows as negative.
 
 Opening balance, in order of preference:
-    1. a "Beginning balance" row (Bank of America)
-    2. a running-balance column (Chase, Capital One, Bank of America)
+    1. a "Beginning balance" row (L2)
+    2. a running-balance column (L1, L2, L4)
     3. ``current_balance`` given on the command line: opening = current - sum of amounts
 
 Account and card number columns are dropped and never written out.
@@ -165,7 +166,7 @@ def parse_amount(value) -> float:
 
 
 def parse_dates(values: pd.Series) -> pd.Series:
-    """Accepts MM/DD/YYYY, MM/DD/YY, YYYY-MM-DD, and timestamps with a trailing zone (Cash App)."""
+    """Accepts MM/DD/YYYY, MM/DD/YY, YYYY-MM-DD, and timestamps with a trailing zone (L6)."""
     s = values.astype(str).str.strip().str.replace(r"\s+[A-Z]{2,4}$", "", regex=True)
     out = pd.to_datetime(s, format="%m/%d/%Y", errors="coerce")
     for fmt in ("%m/%d/%y", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S"):
@@ -200,7 +201,7 @@ def read_export(path: str | Path, account_id: str, current_balance: float | None
         raise BankImportError(f"{path} is empty")
     h = _find_header(rows)
     if h is None:
-        frame, layout = _headerless(rows), "headerless (Wells Fargo style)"
+        frame, layout = _headerless(rows), "headerless (L3)"
     else:
         frame, layout = _with_header(rows, h)
 
@@ -270,7 +271,7 @@ def _with_header(rows: list[list[str]], h: int) -> tuple[pd.DataFrame, str]:
     frame = pd.DataFrame({"date": get(i_date)})
     desc = pd.Series(get(i_desc) if i_desc is not None else [""] * len(body))
     if i_type is not None and headers[i_type] == "transaction type" and i_desc is None:
-        desc = pd.Series(get(i_type))  # Cash App: "Cash Card Debit", "P2P Received", ...
+        desc = pd.Series(get(i_type))  # L6: "Card Debit", "P2P Received", ...
     for i in extra:
         part = pd.Series(get(i)).str.strip()
         desc = (desc.str.strip() + " " + part).where(part != "", desc)
@@ -300,7 +301,7 @@ def _with_header(rows: list[list[str]], h: int) -> tuple[pd.DataFrame, str]:
 
 
 def _headerless(rows: list[list[str]]) -> pd.DataFrame:
-    """Wells Fargo style: date, amount, *, (blank), description."""
+    """L3: no header; date, amount, *, (blank), description."""
     body = [r for r in rows if r and _DATE_RE.match(r[0] or "")]
     if not body:
         raise BankImportError("could not find a header row or date-first rows; is this a bank CSV export?")

@@ -1,4 +1,4 @@
-"""End to end: a synthetic account exported in Chase's layout -> importer -> forecast."""
+"""End to end: a synthetic account exported in layout L1 -> importer -> forecast."""
 import pandas as pd
 import pytest
 
@@ -9,8 +9,8 @@ from shortfall_ml.data.synth import manifest
 from shortfall_ml.run import forecast_participant, main as run_main, render
 
 
-def _chase_export(tx: pd.DataFrame, opening: float) -> str:
-    """Write one account's history the way Chase does: newest first, running balance."""
+def _l1_export(tx: pd.DataFrame, opening: float) -> str:
+    """Write one account's history in layout L1: newest first, running balance."""
     tx = tx.sort_values("date", kind="stable").reset_index(drop=True)
     bal = opening + tx["amount"].cumsum()
     lines = ["Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #"]
@@ -27,8 +27,8 @@ def imported(tmp_path, small_cfg, small_tables):
     t = validate_transactions(small_tables["transactions"])
     t = t[(t["account_id"] == acct) & (t["date"] < t["date"].min() + pd.Timedelta(days=90))]
     opening = float(small_tables["accounts"].set_index("account_id").loc[acct, "opening_balance"])
-    export = tmp_path / "chase.csv"
-    export.write_text(_chase_export(t, opening))
+    export = tmp_path / "l1.csv"
+    export.write_text(_l1_export(t, opening))
     copy_manifest(manifest(small_cfg, small_tables), tmp_path)   # the generator's id, beside the export
     import_main([str(export), "--participant", "p01", "--out", str(tmp_path / "participants")])
     return tmp_path / "participants", t, opening
