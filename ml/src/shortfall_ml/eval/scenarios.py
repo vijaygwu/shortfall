@@ -210,12 +210,17 @@ def score_seeds(cfg: SynthConfig, seeds: list[int], n_sims: int = FORECAST_SIMS,
     process, or, with fewer seeds than jobs, its forecast dates are split across
     processes (each generates the seed itself).
     """
-    from ..forecast.reference import reference_for
+    from ..forecast.reference import cached_dates, preload, reference_for
     dates = _forecast_dates(cfg)
     ref = []
     if jobs > 1:
-        with ProcessPoolExecutor(max_workers=min(jobs, len(dates))) as ex:
-            ref = list(ex.map(reference_for, dates))
+        # Work out only the dates this process has not; hand every date to the workers.
+        have = cached_dates()
+        missing = [d for d in dates if d not in have]
+        if missing:
+            with ProcessPoolExecutor(max_workers=min(jobs, len(missing))) as ex:
+                preload(ex.map(reference_for, missing))
+        ref = [reference_for(d) for d in dates]
     groups = max(1, -(-jobs // len(seeds))) if jobs > 1 else 1
     groups = min(groups, len(dates))
     work = []

@@ -109,6 +109,11 @@ def reference_for(as_of) -> tuple[pd.Timestamp, PoolStats, np.ndarray | None]:
     return d, reference_pool(d), reference_scale(d)
 
 
+def cached_dates() -> set[pd.Timestamp]:
+    """Dates whose pool and calibration this process already has."""
+    return set(_POOLS) & set(_SCALES)
+
+
 def preload(items) -> None:
     """Fill the per-date caches with ``reference_for`` results worked out elsewhere."""
     for d, pool, scale in items:
