@@ -120,9 +120,34 @@ These are today's numbers:
 | Freelance | 74 | 1,184 | 70 | 69 | too few to judge | 0.39 (0.26–0.54) | 0.772 (0.753–0.791) | $801 | $957 |
 
 The last column, ETS's mean error, is not pinned. It reads $957 for freelance on the
-laptop and $959 in the `test` container, because there is no lock file yet and the two
-install different statsmodels versions (FR-A3). Every simulation digit is the same in
-both. Once FR-A3's lock file merges, the ETS column can join the pin.
+laptop and $959 in the `test` container. This was first put down to versions, but FR-A3's
+lock file (`infra-lock-file.md`) showed the two already ran the same numpy, scipy and
+statsmodels. The difference is numpy's linear algebra library: Apple's Accelerate on
+macOS, OpenBLAS on Linux. A lock file cannot pin that, so the ETS column stays out of the
+pin and gate numbers are stated from the laptop, where the rehearsals ran (below). Every
+simulation digit is the same in both.
+
+## Where the gate runs
+
+The gate run and its rehearsals run on the laptop, in `ml/.venv` installed from
+`requirements/dev.lock` (FR-A3), into a new, empty folder outside the repo:
+
+```bash
+mkdir -p ~/shortfall-gate/seed-N
+PYTHONPATH=ml/src ml/.venv/bin/python -m shortfall_ml.eval.gate --seed N --jobs 8 --out ~/shortfall-gate/seed-N
+```
+
+A gate run peaks at about 28 GB across 8 jobs (seed 11's rehearsal: 28.4 GB). Docker
+Desktop's VM here has 8 GB, so the `gate` service (`docker-compose.yml`: the `test` image
+with no network, `GATE_OUT` mounted at `/out`) can run a full gate only after Docker's
+memory is raised to 32 GB or more, or with far fewer jobs and a much longer run:
+
+```bash
+GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
+```
+
+Add `--rehearsal` for a development seed. Only ETS figures differ between the two, and
+only in the last digit.
 
 T4b passes: $801 against $814. This is the re-measurement that decision 7 asks for
 before rehearsal 1.

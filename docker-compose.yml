@@ -48,6 +48,21 @@ services:
     network_mode: none
     command: ["python", "-m", "pytest", "ml/tests", "-q"]
 
+  # The gate command in the test image, the one environment gate numbers are stated in
+  # (docs/plans/ml-gate.md, "Where the gate runs"). GATE_OUT is a new, empty folder on
+  # this machine, outside the repo; the gate writes gate.md, gate.json, report.md and
+  # pilot/ there, through /out.
+  #   mkdir -p ~/shortfall-gate/seed-N
+  #   GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
+  gate:
+    <<: *stage-a
+    network_mode: none
+    volumes:
+      - ./data:/app/data
+      - ${GATE_OUT:-/tmp/shortfall-gate}:/out
+    entrypoint: ["python", "-m", "shortfall_ml.eval.gate", "--out", "/out"]
+    command: ["--help"]
+
   # Notebook server, reachable only from this machine. Notebook edits are saved back
   # to ml/notebooks/ through the mount.
   jupyter:
