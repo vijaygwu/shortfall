@@ -8,6 +8,8 @@ import yaml
 
 from shortfall_ml.clean import add_merchant
 from shortfall_ml.data import daily_balances, validate_accounts, validate_transactions
+from shortfall_ml.data.importers import write_dataset_id
+from shortfall_ml.data.synth import dataset_id
 from shortfall_ml.forecast import simulate_forecast
 from shortfall_ml.forecast import reference as ref
 from shortfall_ml.forecast.simulate import pool_stats
@@ -69,12 +71,13 @@ def test_cached_pools_give_the_same_calibration():
     np.testing.assert_array_equal(own, ref.reference_scale(AS_OF))
 
 
-def test_run_uses_the_reference_at_the_forecast_date(monkeypatch, tmp_path, small_tables):
+def test_run_uses_the_reference_at_the_forecast_date(monkeypatch, tmp_path, small_cfg, small_tables):
     from shortfall_ml import run
     tx = small_tables["transactions"]
     one = tx["account_id"].iloc[0]
     tx[tx["account_id"] == one].to_csv(tmp_path / "transactions.csv", index=False)
     small_tables["accounts"].query("account_id == @one").to_csv(tmp_path / "accounts.csv", index=False)
+    write_dataset_id(tmp_path, dataset_id(small_cfg))
     seen = []
     real_pool = ref.reference_pool
     monkeypatch.setattr(run, "reference_pool", lambda a: seen.append(a) or real_pool(a))
@@ -107,27 +110,28 @@ def test_pool_stats_never_look_past_the_date():
     np.testing.assert_array_equal(s1.shock_sizes, s2.shock_sizes)
 
 
-def _one_participant(tmp_path, small_tables):
+def _one_participant(tmp_path, small_tables, cfg):
     tx = small_tables["transactions"]
     one = tx["account_id"].iloc[0]
     tx[tx["account_id"] == one].to_csv(tmp_path / "transactions.csv", index=False)
     small_tables["accounts"].query("account_id == @one").to_csv(tmp_path / "accounts.csv", index=False)
+    write_dataset_id(tmp_path, dataset_id(cfg))
     return pd.Timestamp(tx[tx["account_id"] == one]["date"].min())
 
 
-def test_run_before_the_first_transaction_says_so(tmp_path, small_tables):
+def test_run_before_the_first_transaction_says_so(tmp_path, small_cfg, small_tables):
     from shortfall_ml import run
-    first = _one_participant(tmp_path, small_tables)
+    first = _one_participant(tmp_path, small_tables, small_cfg)
     f = run.forecast_participant(tmp_path, as_of=str((first - pd.Timedelta(days=5)).date()))
     assert f["result"] is None and f["message"] is None
     assert "no history before this date" in run.render(f)
 
 
-def test_run_save_writes_nothing_without_history(tmp_path, small_tables, capsys):
+def test_run_save_writes_nothing_without_history(tmp_path, small_cfg, small_tables, capsys):
     from shortfall_ml import run
     folder = tmp_path / "p01"
     folder.mkdir()
-    first = _one_participant(folder, small_tables)
+    first = _one_participant(folder, small_tables, small_cfg)
     run.main(["--participant", "p01", "--data", str(tmp_path), "--save",
               "--as-of", str((first - pd.Timedelta(days=1)).date())])
     assert "nothing saved" in capsys.readouterr().out
