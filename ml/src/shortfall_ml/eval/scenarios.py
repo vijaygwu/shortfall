@@ -33,7 +33,8 @@ from ..clean.merchants import add_merchant
 from ..data.loaders import daily_balances, daily_net_flow
 from ..data.synth import HELD_OUT_PERSONAS, PERSONAS, SynthConfig, dataset_id, generate
 from ..recurring.detect import detect_recurring, score_detection
-from .backtest import origins, run_backtest
+from ..forecast.reference import FORECAST_SIMS, reference_id
+from .backtest import METHODS, origins, run_backtest
 from .metrics import WEEKS_PER_MONTH, alert_metrics, choose_threshold, threshold_curve
 
 LEAD_DAYS = 7  # forecasts made this many days before a scenario starts still count toward it
@@ -128,25 +129,45 @@ class Scored:
     dataset_ids: list[str]
 
 
-def score_seed(cfg: SynthConfig, n_sims: int = 500, reference: bool = True) -> Scored:
-    """Generate one seed, backtest all three methods and keep what the report needs."""
-    tables = generate(cfg)
-    txns, accounts = add_merchant(tables["transactions"]), tables["accounts"]
-    balances = daily_balances(txns, accounts, start=txns["date"].min(), end=txns["date"].max())
-    net = daily_net_flow(txns, balances.index[0], balances.index[-1])[balances.columns]
-    ref = None
-    if reference:
-        from ..forecast.reference import reference_population
-        start = pd.Timestamp(cfg.start_date)
-        ref = reference_population(start, start + pd.Timedelta(days=cfg.days - 1))
-    bt = run_backtest(txns, balances, net, n_sims=n_sims, reference=ref)
-    bt = bt.merge(accounts[["account_id", "persona"]], on="account_id")
-    tag = str(cfg.seed)
-    bt.insert(0, "key", tag + "/" + bt["account_id"])
-    bt.insert(1, "seed", cfg.seed)
-    win = scenario_windows(tables["labels_scenarios"], accounts)
-    win.insert(0, "key", tag + "/" + win["account_id"])
-    return Scored(bt, win, _detection(cfg.seed, balances, txns, accounts, tables), [dataset_id(cfg)])
+def _generated(cfg: SynthConfig):
+    """One seed's synthetic set: (tables, transactions, balances, net flow). Cached per process."""
+    key = dataset_id(cfg) + f"/{cfg.n_accounts}"
+    if key not in _GENERATED:
+        _GENERATED.clear()  # one set at a time: a gate-size set is several GB
+        tables = generate(cfg)
+        txns = add_merchant(tables["transactions"])
+        balances = daily_balances(txns, tables["accounts"], start=txns["date"].min(), end=txns["date"].max())
+        net = daily_net_flow(txns, balances.index[0], balances.index[-1])[balances.columns]
+        _GENERATED[key] = (tables, txns, balances, net)
+    return _GENERATED[key]
+
+
+_GENERATED: dict = {}
+CHUNK = 1000  # accounts per simulation batch: peak memory, not results
+
+
+def score_seed(cfg: SynthConfig, n_sims: int = FORECAST_SIMS, part: tuple[int, int] | None = None,
+               extras: bool = True, chunk: int = CHUNK) -> Scored:
+    """Generate one seed, backtest all three methods and keep what the report needs.
+
+    Pooled shocks, income drops and range calibration come from the one reference
+    population (``forecast.reference``), never from the accounts scored. ``part`` scores
+    a share of the forecast dates (``run_backtest``); ``extras`` adds the windows and detection scores.
+    """
+    tables, txns, balances, net = _generated(cfg)
+    accounts = tables["accounts"]
+    bt = run_backtest(txns, balances, net, n_sims=n_sims, reference="shared", part=part, chunk=chunk)
+    if not bt.empty:
+        bt = bt.merge(accounts[["account_id", "persona"]], on="account_id")
+        tag = str(cfg.seed)
+        bt.insert(0, "key", tag + "/" + bt["account_id"])
+        bt.insert(1, "seed", cfg.seed)
+    win = det = None
+    if extras:
+        win = scenario_windows(tables["labels_scenarios"], accounts)
+        win.insert(0, "key", str(cfg.seed) + "/" + win["account_id"])
+        det = _detection(cfg.seed, balances, txns, accounts, tables)
+    return Scored(bt, win, det, [dataset_id(cfg)])
 
 
 def _detection(seed, balances, txns, accounts, tables) -> pd.DataFrame:
@@ -165,24 +186,65 @@ def _detection(seed, balances, txns, accounts, tables) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def _score_one(args):
-    cfg, n_sims, reference = args
-    return score_seed(cfg, n_sims, reference)
+def _score_part(args):
+    cfg, n_sims, part, extras, chunk = args
+    return score_seed(cfg, n_sims, part, extras, chunk)
 
 
-def score_seeds(cfg: SynthConfig, seeds: list[int], n_sims: int = 500, reference: bool = True,
-                jobs: int = 1) -> Scored:
-    """``score_seed`` for each seed (in parallel with ``jobs`` > 1), combined. Results do not depend on ``jobs``."""
-    work = [(replace(cfg, seed=s), n_sims, reference) for s in seeds]
+def _preload(items):
+    from ..forecast.reference import preload
+    preload(items)
+
+
+def _forecast_dates(cfg: SynthConfig) -> list[pd.Timestamp]:
+    days = pd.date_range(cfg.start_date, periods=cfg.days, freq="D")
+    return origins(pd.DataFrame(index=days))
+
+
+def score_seeds(cfg: SynthConfig, seeds: list[int], n_sims: int = FORECAST_SIMS, jobs: int = 1,
+                chunk: int = CHUNK) -> Scored:
+    """``score_seed`` for each seed, combined. Results do not depend on ``jobs`` or ``chunk``.
+
+    With ``jobs`` > 1 the reference pool and calibration are worked out once per forecast
+    date, in parallel, and handed to every worker. Then each seed is scored in one
+    process, or, with fewer seeds than jobs, its forecast dates are split across
+    processes (each generates the seed itself).
+    """
+    from ..forecast.reference import cached_dates, preload, reference_for
+    dates = _forecast_dates(cfg)
+    ref = []
+    if jobs > 1:
+        # Work out only the dates this process has not; hand every date to the workers.
+        have = cached_dates()
+        missing = [d for d in dates if d not in have]
+        if missing:
+            with ProcessPoolExecutor(max_workers=min(jobs, len(missing))) as ex:
+                preload(ex.map(reference_for, missing))
+        ref = [reference_for(d) for d in dates]
+    groups = max(1, -(-jobs // len(seeds))) if jobs > 1 else 1
+    groups = min(groups, len(dates))
+    work = []
+    for s in seeds:
+        c = replace(cfg, seed=s)
+        if groups == 1:
+            work.append((c, n_sims, None, True, chunk))
+        else:
+            work += [(c, n_sims, (g, groups), g == 0, chunk) for g in range(groups)]
     if jobs > 1 and len(work) > 1:
-        with ProcessPoolExecutor(max_workers=min(jobs, len(work))) as ex:
-            parts = list(ex.map(_score_one, work))
+        with ProcessPoolExecutor(max_workers=min(jobs, len(work)), initializer=_preload, initargs=(ref,)) as ex:
+            parts = list(ex.map(_score_part, work))
     else:
-        parts = [_score_one(w) for w in work]
-    return Scored(pd.concat([p.bt for p in parts], ignore_index=True),
-                  pd.concat([p.windows for p in parts], ignore_index=True),
-                  pd.concat([p.detection for p in parts], ignore_index=True),
-                  [i for p in parts for i in p.dataset_ids])
+        parts = [_score_part(w) for w in work]
+    order = {s: k for k, s in enumerate(seeds)}
+    bt = pd.concat([p.bt for p in parts if not p.bt.empty], ignore_index=True)
+    method = {m: k for k, m in enumerate(METHODS)}
+    bt = (bt.assign(_s=bt["seed"].map(order), _m=bt["method"].map(method))
+            .sort_values(["_s", "as_of", "_m", "account_id"], kind="stable")
+            .drop(columns=["_s", "_m"]).reset_index(drop=True))
+    full = [p for p in parts if p.windows is not None]
+    return Scored(bt, pd.concat([p.windows for p in full], ignore_index=True),
+                  pd.concat([p.detection for p in full], ignore_index=True),
+                  [i for p in full for i in p.dataset_ids])
 
 
 def boot_ratio(num, den, key, n_boot: int = N_BOOT, seed: int = BOOT_SEED) -> tuple[float, float, int]:
@@ -345,12 +407,12 @@ def _reliability_md(t: pd.DataFrame) -> list[str]:
     return lines
 
 
-def report_markdown(rep: GateReport, scored: Scored, seeds: list[int], reference: bool, n_sims: int) -> str:
+def report_markdown(rep: GateReport, scored: Scored, seeds: list[int], n_sims: int) -> str:
     ids = ", ".join(f"`{i}`" for i in scored.dataset_ids)
     thr = (f"{rep.threshold:.2f}, chosen on this run's control group" if rep.threshold_chosen
            else f"{rep.threshold:.2f} on the 7-day chance, applied unchanged to every row")
-    pool = ("the reference population (standard config, seed 4242, 300 accounts, the scored set's own dates)"
-            if reference else "pooled over the accounts being scored")
+    pool = (f"the reference population `{reference_id()}` (ml/configs/synth_reference.yaml), "
+            "read up to each forecast date, as in `run.py`")
     held = ("Table B, the held-out income types (tipped, seasonal) and the rows that are not gated, is printed "
             "because `--held-out` was given. It decides nothing." if rep.table_b is not None else
             "Held out: the tipped and seasonal income types are not in Table A, and Table B is printed only "
@@ -397,11 +459,9 @@ def main(argv: list[str] | None = None) -> str:
     p.add_argument("--n-accounts", type=int, help="override the config's account count")
     p.add_argument("--threshold", type=float,
                    help="alert at this 7-day chance; default: choose one on the control group")
-    p.add_argument("--reference", choices=["population", "scored"], default="population",
-                   help="pool over the reference population (default) or over the accounts being scored")
-    p.add_argument("--n-sims", type=int, default=500)
+    p.add_argument("--n-sims", type=int, default=FORECAST_SIMS, help="paths per forecast (run.py's number by default)")
     p.add_argument("--held-out", action="store_true", help="also print Table B: held-out and ungated rows")
-    p.add_argument("--jobs", type=int, default=1, help="score seeds in parallel; results do not change")
+    p.add_argument("--jobs", type=int, default=1, help="score in parallel; results do not change")
     p.add_argument("--out", help="also write the markdown report to this file")
     args = p.parse_args(argv)
 
@@ -410,9 +470,9 @@ def main(argv: list[str] | None = None) -> str:
     if args.n_accounts:
         cfg = replace(cfg, n_accounts=args.n_accounts)
     seeds = args.seed or [cfg.seed]
-    scored = score_seeds(cfg, seeds, args.n_sims, args.reference == "population", args.jobs)
+    scored = score_seeds(cfg, seeds, args.n_sims, args.jobs)
     rep = gate_report(scored, args.threshold, args.held_out)
-    md = report_markdown(rep, scored, seeds, args.reference == "population", args.n_sims)
+    md = report_markdown(rep, scored, seeds, args.n_sims)
     print(md)
     n_fc = int((scored.bt["method"] == "simulation").sum())
     print(f"({len(seeds)} seed(s) x {cfg.n_accounts} accounts, {n_fc:,} forecasts per method, "

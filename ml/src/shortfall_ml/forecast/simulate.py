@@ -327,19 +327,22 @@ def range_scale(past: list[ForecastResult], balances: pd.DataFrame, as_of: pd.Ti
 
 def fit_range_scale(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Timestamp,
                     n_past: int = 4, step_days: int = 7, horizon: int = 14, n_sims: int = 300,
-                    seed: int = 0, target: float = 0.80, **sim_kwargs) -> np.ndarray | None:
+                    seed: int = 0, target: float = 0.80, pools=None, **sim_kwargs) -> np.ndarray | None:
     """Calibration for a live forecast: forecast the population at ``n_past`` earlier dates
     whose outcomes are known by ``as_of``, then fit ``range_scale`` on them.
 
     ``txns`` and ``balances`` should cover a population (all demo customers, or a
     synthetic reference set), not one account: one account gives too few outcomes.
+    ``pools`` maps a date to that population's ``PoolStats`` (e.g. cached ones); without
+    it, each past forecast pools over the population itself, which gives the same numbers.
     """
     as_of = pd.Timestamp(as_of)
     first = balances.index[0] + pd.Timedelta(days=28)
     origins = [as_of - pd.Timedelta(days=horizon + step_days * k) for k in range(n_past)]
     origins = [o for o in origins if o >= first]
     past = [simulate_forecast(txns[txns["date"] <= o], balances, o, horizon, n_sims=n_sims,
-                              seed=seed + k, **sim_kwargs) for k, o in enumerate(origins)]
+                              seed=seed + k, **({"pool": pools(o)} if pools else {}), **sim_kwargs)
+            for k, o in enumerate(origins)]
     return range_scale(past, balances, as_of, target)
 
 

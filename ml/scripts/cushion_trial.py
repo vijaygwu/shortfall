@@ -20,7 +20,6 @@ from shortfall_ml.data.synth import SynthConfig, generate
 from shortfall_ml.eval.backtest import run_backtest
 from shortfall_ml.eval.metrics import WEEKS_PER_MONTH, alert_metrics
 from shortfall_ml.eval.scenarios import scenario_report
-from shortfall_ml.forecast.reference import reference_population
 from shortfall_ml.risk import DEFAULT_THRESHOLD
 from shortfall_ml.risk.cushion import with_cushion
 
@@ -32,9 +31,7 @@ def backtest(cfg: SynthConfig, n_sims: int):
     tx, ac = add_merchant(t["transactions"]), t["accounts"]
     bal = daily_balances(tx, ac, start=tx["date"].min(), end=tx["date"].max())
     net = daily_net_flow(tx, bal.index[0], bal.index[-1])[bal.columns]
-    start = pd.Timestamp(cfg.start_date)
-    ref = reference_population(start, start + pd.Timedelta(days=cfg.days - 1))
-    bt = run_backtest(tx, bal, net, methods=("simulation",), n_sims=n_sims, reference=ref)
+    bt = run_backtest(tx, bal, net, methods=("simulation",), n_sims=n_sims, reference="shared")
     return tx, ac, t["labels_scenarios"], bt
 
 

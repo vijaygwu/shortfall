@@ -1,0 +1,27 @@
+# The one synthetic reference population (Stage A, step 9a). Live forecasts (run.py) and
+# the batch report both pool shocks and income drops over it and take their range
+# calibration from it, so the same account on the same date gets the same forecast on
+# both roads. Readers take only rows up to each forecast date.
+#
+# Its seed is reserved: no scored config and no gate seed may use it
+# (ml/tests/test_reference.py). Income types and spending are the standard set's
+# (synth.yaml); its dates are the scored sets' dates. No scenarios.
+# All users are synthetic, permanently (docs/decisions/0003-synthetic-users-only.md).
+seed: 4242
+n_accounts: 300
+start_date: "2026-06-01"
+days: 180
+
+persona_mix:
+  gig: 0.30
+  hourly: 0.30
+  freelance: 0.15
+  two_jobs: 0.10
+  salaried: 0.15
+
+spend_ratio_low: 0.75
+spend_ratio_high: 1.02
+shock_daily_prob: 0.004
+shock_min: 200
+shock_max: 1200
+overdraft_fee: 35.0

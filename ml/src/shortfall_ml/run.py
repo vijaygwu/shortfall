@@ -16,20 +16,21 @@ import pandas as pd
 from .clean import add_merchant
 from .data import daily_balances, load_accounts, load_transactions
 from .forecast import simulate_forecast
-from .forecast.reference import reference_pool, reference_scale
+from .forecast.reference import FORECAST_SEED, FORECAST_SIMS, reference_id, reference_pool, reference_scale
 from .income import income_profile
 from .messages import weekly_message
 from .recurring import detect_recurring
 from .risk import DEFAULT_THRESHOLD, alerts
 
 def forecast_participant(folder: str | Path, as_of: str | None = None, threshold: float = DEFAULT_THRESHOLD,
-                         n_sims: int = 1000, seed: int = 0) -> dict:
+                         n_sims: int = FORECAST_SIMS, seed: int = FORECAST_SEED) -> dict:
+    """One participant's forecast. Given the same account and date, it equals the batch
+    report's row: both pool over the one reference population (``forecast.reference``)
+    and draw the same paths from the account's own streams."""
     folder = Path(folder)
     txns = add_merchant(load_transactions(folder / "transactions.csv"))
     accounts = load_accounts(folder / "accounts.csv")
     acct = accounts["account_id"].iloc[0]
-    # The reference covers this participant's own dates, as the batch report's covers its
-    # set's: from the first to the last transaction on file, read only up to ``as_of``.
     first, last = txns["date"].min(), txns["date"].max()
     as_of = pd.Timestamp(as_of) if as_of else last
     if as_of < first:
@@ -40,18 +41,16 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
     balances = daily_balances(txns, accounts, end=as_of)
     streams = detect_recurring(txns)
     # One account is too few to pool over: shocks, income drops and range calibration
-    # come from the reference population, computed once per window and date.
-    ref_end = max(last, as_of)
+    # come from the reference population, worked out once per date.
     result = simulate_forecast(txns, balances, as_of, n_sims=n_sims, seed=seed, streams=streams,
-                               pool=reference_pool(first, ref_end, as_of),
-                               spread_scale=reference_scale(first, ref_end, as_of))
+                               pool=reference_pool(as_of), spread_scale=reference_scale(as_of))
     table = alerts(result, threshold=threshold)
     return {
         "account_id": acct, "as_of": as_of, "history_days": len(balances),
         "balance_today": float(balances[acct].iloc[-1]),
         "streams": streams[streams["account_id"] == acct],
         "income": income_profile(txns, streams, as_of, weeks=min(8, max(2, len(balances) // 7))).loc[acct],
-        "result": result, "alert": table.loc[acct],
+        "result": result, "alert": table.loc[acct], "reference_id": reference_id(),
         "message": weekly_message(acct, result, table.loc[acct], streams),
     }
 
@@ -81,7 +80,8 @@ def render(f: dict) -> str:
     for d in r.dates:
         lines.append(f"{d.strftime('%a %b %d')}  {r.p10.loc[acct, d]:>10,.0f}  {r.p50.loc[acct, d]:>12,.0f}"
                      f"  {r.p90.loc[acct, d]:>11,.0f}")
-    lines += ["", "----- message -----", f["message"]]
+    lines += ["", f"Pooled over the reference population {f['reference_id']}.",
+              "", "----- message -----", f["message"]]
     return "\n".join(lines)
 
 
@@ -97,7 +97,10 @@ def main(argv: list[str] | None = None) -> None:
     if not (folder / "transactions.csv").exists():
         raise SystemExit(f"no imported data in {folder}; run: python -m shortfall_ml.data.importers EXPORT.csv "
                          f"--participant {args.participant}")
-    f = forecast_participant(folder, args.as_of, args.threshold)
+    try:
+        f = forecast_participant(folder, args.as_of, args.threshold)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
     out = render(f)
     print(out)
     if args.save and f["result"] is None:

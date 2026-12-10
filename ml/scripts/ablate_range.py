@@ -37,10 +37,8 @@ def load(config: str):
     tx, ac = add_merchant(t["transactions"]), t["accounts"]
     bal = daily_balances(tx, ac, start=tx["date"].min(), end=tx["date"].max())
     net = daily_net_flow(tx, bal.index[0], bal.index[-1])[bal.columns]
-    # The shared reference population (forecast.reference), over the same dates.
-    start = pd.Timestamp(cfg.start_date)
-    end = start + pd.Timedelta(days=cfg.days - 1)
-    return tx, ac, bal, net, t["labels_scenarios"], reference_population(start, end)
+    # The one reference population (forecast.reference).
+    return tx, ac, bal, net, t["labels_scenarios"], reference_population()
 
 
 def _by_persona(bt, ac, thr):

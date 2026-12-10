@@ -594,6 +594,10 @@ simulation only, 500 paths.
       accounts drawn again over a shifted window: the same income types, and total income
       that correlates 0.99. On the standard set, `run.py` calibrates on near-copies of the
       accounts it forecasts.
+    - Step 9a. **Fixed 2026-12-09** (`ml-one-pool.md`): one population,
+      `ml/configs/synth_reference.yaml`, on both roads, with its dates fixed in the config
+      (2026-06-01 for 180 days); a saved `run.py` forecast equals the batch row for 60
+      accounts on 3 dates.
 13. **Three scratch tries did not lift freelance coverage** (step 9b). A calibration of its
     own for accounts with no detected pay stream gave 0.760. That flag marks 84–91% of
     freelance forecasts and at most 13% of any other type's. A look-back of 112 days with a
@@ -700,13 +704,13 @@ You review every pull request (`.github/CODEOWNERS` names one owner).
 |---|---|---|---|---|
 | 1a | **Gate report and its script.** `eval/scenarios.py` gets the flags, rows and counts listed below. `ml/scripts/acceptance_table.py` runs it on the eight development seeds, by the recipe in 7.3. Done when the script reproduces Table A and control coverage by income type (7.3) from `db47bf4`'s forecast code: counts equal, rates to the printed digit | agent | M | — |
 | 1b | **Dataset id.** In `data/synth.py`: a version string and a `manifest.json` writer (ML-A1); a CI test that compares a checksum of 30 generated accounts with a committed value (ML-S13); the two lender names in the car-loan bill, and the five strings in cross-compliance.md's CO-A6 finding 1, replaced with invented ones. Done when Table A is unchanged after the rename. Notes below | agent | S | 1a |
-| 2 | **Export writers** (ML-S2). `data/exporters.py`: one writer per layout the importer reads, `L1`–`L7`, full and partial files. No bank name in a header, file name, test or record; the account-number column that one layout has is written empty. Test: 60 generated accounts × 7 layouts come back equal to the cent. Files go to a temp folder | agent | M | — |
+| 2 | **Export writers** (ML-S2). **Built 2026-12-10** (`ml-exporters.md`): 420 of 420 files round-trip to the cent. `data/exporters.py`: one writer per layout the importer reads, `L1`–`L7`, full and partial files. No bank name in a header, file name, test or record; the account-number column that one layout has is written empty. Test: 60 generated accounts × 7 layouts come back equal to the cent. Files go to a temp folder | agent | M | — |
 | 3 | **The report and the message follow the one rule.** `eval/scenarios.py` scores `DEFAULT_THRESHOLD` and stops picking its own; what the control group would have chosen is printed as a check. The message warns on the 7-day chance only and shows the 14-day chance as a line (decision 3). The constant's comment already says every report uses it; this step makes that true | agent | S | 1a |
 | 4 | **Forecast record and dataset id.** `run.py --save` also writes `<date>.json`. A saved file is never overwritten, so `latest.txt` goes. The text starts with a line naming the dataset. The id travels with the data: the export writer copies the manifest beside its files, the importer copies the id into the participant folder, and the importer and `run.py` stop when it is missing (proposed, decision 12; CO-A4, FR-A7) | agent | M | 1b, 2, 3 |
 | 5 | **The same forecast alone or in a batch.** In `simulate_forecast`, every random draw for an account comes from that account's own stream, and its past weeks are drawn evenly from its own open days. `run.py` answers "no history before this date" in plain words when the date precedes the first transaction. Test: batch equals alone, given the same pool, paths and seed. Details below | agent | M | 1a |
-| 6 | **Payment-app layout.** The cleanup rules match the descriptions the importer rebuilds for that layout, so its streams and its message equal the other six layouts'. Test: one account through all 7 layouts gives one message. A second test pins the merged refresh fix: a row that posts late is kept | agent | S | 2 |
+| 6 | **Payment-app layout.** **Built 2026-12-10** (`ml-payment-layout.md`): one message in all 7 layouts. The cleanup rules match the descriptions the importer rebuilds for that layout, so its streams and its message equal the other six layouts'. Test: one account through all 7 layouts gives one message. A second test pins the merged refresh fix: a row that posts late is kept | agent | S | 2 |
 | 7 | **Short-history message.** Under 60 days of history the message says how much it has and never says "on track" (wording from decision 6). Tests | agent | S | 3 |
-| 8 | **Lost-pay rule.** `scheduled_flows` stops scheduling a pay stream once it is overdue by more than one period plus its tolerance. Done when, on Table A, mean error after a job loss is below ETS's ($681 against $631 today) and no row that passes T1 or T2 today fails it | agent | M | 1a |
+| 8 | **Lost-pay rule.** **Built 2026-12-10** (`ml-lost-pay.md`): job-loss mean error $520 against ETS's $631; T2 passes 13 of 13. `scheduled_flows` stops scheduling a pay stream once it is overdue by more than one period plus its tolerance. Done when, on Table A, mean error after a job loss is below ETS's ($681 against $631 today) and no row that passes T1 or T2 today fails it | agent | M | 1a |
 | 9a | **One pool, one calibration, the same draws on both roads.** Scope listed below. Done when a saved `run.py` record equals the batch row for 60 accounts on 3 dates (T5d's line); the report at 12,000 accounts runs in under 30 minutes; and a `run.py` forecast takes under 0.1 seconds after the first of a date (0.52 today; 6.2 for the first; review run). Accepted on Table A: T1 13 of 13, T3 and T4a in their band | agent | L | 1a, 5 |
 | 9b | **Freelance coverage.** Raise freelance control coverage on Table A from 0.764 to 0.77 or more, with T3 in its band and T1 at 13 of 13. Three tries have failed (7.4, finding 13); the next is a larger pool for the calibration | agent | M | 9a |
 | 10 | **Pilot replay.** `eval/pilot.py`: draw the panel; date by date, write each export, import it and run `run.py --as-of --save`; score from saved records; run checks T5a–T5e; build the reading pack. It calls the two tools' own `main()` inside one process, and goes date by date because `run.py` keeps statistics for 8 dates. A test runs the two command lines themselves for 7 participants, one per layout. Done when the whole replay takes under 30 minutes on a laptop | agent | L | 2, 4, 5, 9a |
@@ -902,6 +906,11 @@ and the first two parts of 11.
     **(b) decided 2026-12-09:** the set's own dates, and built (PR #6, PR #7).
     `reference_population(start, end)` in `forecast/reference.py`; `run.py` passes the
     participant's first and last transaction dates.
+    **Changed by step 9a (proposed, for your review):** the dates are fixed in
+    `synth_reference.yaml`, 2026-06-01 for 180 days, the dates of every set made from the
+    hard and gate configs. A participant's own first and last dates gave a late opener a
+    different pool than the batch, so the two roads could not agree. `run.py` now refuses
+    a date outside those 180 days (`ml-one-pool.md`).
 - [ ] **5.** Gate set: 12,000 accounts, and you pick the seed on 2026-12-21, after the tag
   (cross-ml-platform.md, decisions 2 and 4). Due 2026-12-10.
 - [ ] **6.** The wording under 60 days of history (section 4), and 60 days as the line. Due
