@@ -1,4 +1,4 @@
-"""Importer tests on small made-up exports in each bank's layout (no real data).
+"""Importer tests on small made-up exports in each supported layout (synthetic only, no real data).
 
 Each export describes the same three transactions:
     06/01 rent -900.00, 06/03 pay +1200.00, 06/05 Netflix -15.49

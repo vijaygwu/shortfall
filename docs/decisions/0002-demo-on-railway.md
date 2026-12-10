@@ -1,3 +1,5 @@
+> Superseded in part by decision 0003.
+
 # 0002 — A demo neobank on Railway, as the first service
 
 Date: 2026-12-08 · Status: accepted

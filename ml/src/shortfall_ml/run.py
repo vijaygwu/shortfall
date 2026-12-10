@@ -1,4 +1,4 @@
-"""Forecast one participant from their imported history and print the weekly message.
+"""Forecast one imported synthetic account and print the weekly message.
 
     python -m shortfall_ml.run --participant p01 [--as-of 2026-12-08] [--threshold 0.5]
 
@@ -10,6 +10,10 @@ A saved forecast is never overwritten.
 
 A folder with no dataset id (``dataset.json``) is not forecast: only data the generator
 wrote is used (Stage A, step 4; decision 12).
+
+All data is synthetic (docs/decisions/0003-synthetic-users-only.md). "Participant" in the
+flag, the folder and the function names is the first plan's word for one imported
+synthetic account; they are renamed only when Stage B reuses the code (CO-A3).
 """
 from __future__ import annotations
 
@@ -33,7 +37,7 @@ from .risk import DEFAULT_THRESHOLD, alerts
 
 def forecast_participant(folder: str | Path, as_of: str | None = None, threshold: float = DEFAULT_THRESHOLD,
                          n_sims: int = FORECAST_SIMS, seed: int = FORECAST_SEED) -> dict:
-    """One participant's forecast. Given the same account and date, it equals the batch
+    """One imported account's forecast. Given the same account and date, it equals the batch
     report's row: both pool over the one reference population (``forecast.reference``)
     and draw the same paths from the account's own streams."""
     folder = Path(folder)
