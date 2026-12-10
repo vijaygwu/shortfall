@@ -51,8 +51,9 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
                  n_sims: int = 500, seed: int = 0,
                  progress: Callable[[str], None] | None = None,
                  sim_options: dict | None = None, calibrate_range: bool = True,
-                 target_coverage: float = 0.80, reference: tuple[pd.DataFrame, pd.DataFrame] | None = None
-                 ) -> pd.DataFrame:
+                 target_coverage: float = 0.80,
+                 reference: tuple[pd.DataFrame, pd.DataFrame] | str | None = None,
+                 part: tuple[int, int] | None = None, chunk: int | None = None) -> pd.DataFrame:
     """Run every method at every forecast date; one row per (method, date, account).
 
     ``history_days`` limits the data each forecast may use to the most recent N days.
@@ -61,8 +62,16 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
     would have hit ``target_coverage`` on earlier forecasts already matured at that date.
 
     ``reference`` = (transactions, balances) of a separate synthetic population. When given,
-    pooled shocks, income drops and the range calibration come from it, as in ``run.py``,
-    instead of from the accounts being scored.
+    pooled shocks, income drops and the range calibration come from it instead of from the
+    accounts being scored.
+
+    ``reference="shared"`` is the gate report's road and ``run.py``'s: the one reference
+    population in ``forecast.reference``, its pool and calibration cached per date, and
+    the simulation drawn with ``seed`` at every date (each account's streams are keyed by
+    date already). A row then equals ``run.py``'s forecast of that account on that date at
+    the same ``n_sims``. The simulation runs ``chunk`` accounts at a time, which changes
+    nothing but peak memory. ``part=(k, n)`` scores every n-th forecast date from the
+    k-th, so n parts can run in separate processes and together give the same rows.
 
     Forecasts dated before an account's first transaction are left out: the account is
     not open yet, and its flat zero balance would score as a perfect forecast.
@@ -70,10 +79,17 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
     rows = []
     past_sims: list[ForecastResult] = []
     sim_options = dict(sim_options or {})
-    if reference is not None:
+    shared = isinstance(reference, str)
+    if shared:
+        if reference != "shared":
+            raise ValueError(f"unknown reference {reference!r}")
+        from ..forecast import reference as shared_ref
+    elif reference is not None:
         ref_tx, ref_bal = reference
         sim_options["pool_txns"] = ref_tx
     for i, as_of in enumerate(origins(balances, min_history_days, step_days, horizon)):
+        if part is not None and i % part[1] != part[0]:
+            continue
         lo = as_of - pd.Timedelta(days=history_days - 1) if history_days else balances.index[0]
         window = txns[(txns["date"] >= lo) & (txns["date"] <= as_of)]
         streams = detect_recurring(window) if "simulation" in methods else None
@@ -82,6 +98,10 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
                 r = repeat_last_week(net, balances, as_of, horizon)
             elif m == "ets":
                 r = ets_forecast(net, balances, as_of, horizon, seed=seed + i)
+            elif m == "simulation" and shared:
+                scale = shared_ref.reference_scale(as_of) if calibrate_range else None
+                r = _chunked_simulation(window, balances, streams, as_of, horizon, n_sims, seed, scale,
+                                        shared_ref.reference_pool(as_of), sim_options, chunk)
             elif m == "simulation":
                 if not calibrate_range:
                     scale = None
@@ -100,11 +120,36 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
             rows.append(_rows(r, balances))
         if progress:
             progress(f"{as_of.date()} done ({i + 1})")
+    if not rows:
+        return pd.DataFrame()
     out = pd.concat(rows, ignore_index=True)
     opened = txns.groupby("account_id")["date"].min()
     out = out[out["as_of"] >= out["account_id"].map(opened)].reset_index(drop=True)
     out["eligible"] = out["start_balance"] >= 0  # shortfall metrics: only accounts not already negative
     return out
+
+
+def _chunked_simulation(window, balances, streams, as_of, horizon, n_sims, seed, scale, pool,
+                        sim_options, chunk) -> ForecastResult:
+    """``simulate_forecast`` over all accounts, ``chunk`` at a time, combined.
+
+    With a shared pool every account's forecast depends only on its own data and streams,
+    so the chunks give exactly what one batch would.
+    """
+    accounts = balances.columns
+    step = chunk or len(accounts)
+    parts = []
+    for k in range(0, len(accounts), step):
+        cols = accounts[k:k + step]
+        keep = set(cols)
+        parts.append(simulate_forecast(window[window["account_id"].isin(keep)], balances[cols], as_of, horizon,
+                                       n_sims=n_sims, seed=seed, streams=streams[streams["account_id"].isin(keep)],
+                                       spread_scale=scale, pool=pool, **sim_options))
+    if len(parts) == 1:
+        return parts[0]
+    cat = lambda name: pd.concat([getattr(p, name) for p in parts])  # noqa: E731
+    return ForecastResult("simulation", parts[0].as_of, parts[0].dates, cat("p10"), cat("p50"), cat("p90"),
+                          cat("prob_short_7"), cat("prob_short_14"))
 
 
 def summarize(bt: pd.DataFrame) -> pd.DataFrame:
