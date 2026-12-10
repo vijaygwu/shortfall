@@ -569,7 +569,10 @@ simulation only, 500 paths.
     against 6 in one case (step 6).
 11. **A late opener still gets a different forecast in a batch than alone.** The batch fills
     90% of its simulated days from its first open week; alone, 38%. The stated chance moves
-    by more than 0.2 in 5.4% of late-opener forecasts (review run). Step 5.
+    by more than 0.2 in 5.4% of late-opener forecasts (review run). Step 5. **Fixed
+    2026-12-09** (`ml-account-streams.md`): each account draws from its own streams and
+    its own open days, and 60 accounts, 10 of them late openers, give equal forecasts
+    alone, in chunks and in one batch.
 12. **`main` has two reference populations. Only their window moves the numbers.** They
     differ in seed, window and spending settings. All five rows below pass T1 in 15 of 15
     groups and T2 in 14.
