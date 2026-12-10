@@ -53,7 +53,7 @@ catches under 75%, that set's mark is 0.8 × what the oracle catches.
   | Stage A outcome | What it means for Stage B |
   |---|---|
   | **CONTINUE** on 2026-12-22 | **Day 0** is 2026-12-22; "day N" is N days later. Decisions 4, 6 and 17 are asked that day, so steps 2, 3 and 5 can start |
-  | **ONE RETRY** (T1 fails in a group other than all forecasts or control; or T2, T3 or T4 fails; or the set is too easy) | Stage B waits. Tag `stage-a-v0.3` on 2027-01-02, gate run 2027-01-04, second review 2027-01-05 (Stage A decision 1). CONTINUE there makes day 0 2027-01-05 and moves every date here by 14 days. T1 failing again is KILL. If only T2, T3 or T4 fails again, you choose: carry it in as a named known failure, which step 1 writes beside row 7.5 (T2), row 5 (T3, T4a) or row 6 (T4), or KILL |
+  | **ONE RETRY** (T1 fails in a group other than all forecasts or control; or T2, T3 or T4 fails; or the set is too easy) | Stage B waits. Tag `stage-a-v0.3` on 2027-01-02, gate run 2027-01-04, second review 2027-01-05 (Stage A decision 1). CONTINUE there makes day 0 2027-01-05 and moves every date here by 14 days. T1 failing again is KILL. If only T2, T3 or T4 fails again, you choose: carry it in as a named known failure, or KILL. Step 1 writes a carried miss beside the row that tests it again: T2(a), ETS catching fewer, beside the classifier's baseline (7.4; rows 1–2); T2(b), mean error, and T4b, freelance error, beside the forecaster's baseline (7.5); T3 and T4a beside row 5. A HOLD at the second review follows the HOLD row below: day 0 is the day CONTINUE is declared |
   | **HOLD** (only T5 fails, or no complete gate run) | Stage B stays closed. The defect is fixed and T5 runs again on the same seed, or the whole gate on a new seed if forecast code changes. Day 0 is the day CONTINUE is declared. Still open on 2027-01-05: you decide, more time or KILL |
   | **KILL** (T1 fails on all forecasts or on control) | Stage B does not start. This plan is closed by the Stage A review record; a new memo comes next |
 
@@ -63,70 +63,8 @@ catches under 75%, that set's mark is 0.8 × what the oracle catches.
 
 - **Kill / continue:** one review on **day 84**: **2027-03-16** if day 0 is 2026-12-22
   (2027-03-30 after a retry), the end of the memo's week 14. CONTINUE needs all 11 rows
-  below; a lettered row is part of its row.
-
-**How the test is run.** Nine rules, fixed now so the result cannot be bent later:
-
-1. **Frozen generator.** Tagged `gen-v2` on day 21: income, bills, spending, scenarios,
-   names, event shapes and the oracle. It is generator 2.0.0 (proposed: a major bump under
-   platform S13, since dates and amounts change; `main` is 1.3.0). Dataset ids keep Stage
-   A's form, `gen<version>-<config hash>-s<seed>`, and its checksum guard gets the new entry.
-   A later change needs a new version, your sign-off and a rerun of its checks (7.2). Gate
-   numbers may change, in writing, until day 21; not after.
-2. **A test that can fail.** Before the freeze, on open sets: the naive forecast (repeat
-   last week: 25.8% caught on development seeds, 25.5% in the seed-11 rehearsal; the Stage
-   A plan, 7.3, and [ml-gate.md](ml-gate.md)) must fail rows 1–3, the oracle must
-   clear 75% on row 1, and the baseline must fail at least one of rows 2–6. If one of these
-   or a realism check (7.2) fails, nothing is frozen: the fix and the rerun come first, and
-   every later date, day 84 included, moves by the days lost. Over 14 days lost comes to
-   you.
-3. **One rule raises a line.** A row, or a cell of row 2, that the baseline already passes
-   on those open sets gains one condition: no worse than the baseline on the same gate
-   users (share caught at the same false-alarm rate; for row 4, the largest gap). Rows 1
-   and 5 carry it already.
-4. **The oracle and the pass mark.** The oracle (step 4) runs the generator forward from a
-   user's true state. It knows the settings, the schedule and every draw up to today, and
-   no future random draw: not tomorrow's spending, not when a scenario starts. Its share
-   caught is read at 1.0 false alarm per user per month. The **pass mark** of every
-   accuracy cell (rows 1–3 and 6) is the lower of 60% and 0.8 × the oracle's share caught
-   on the same users.
-5. **Held-out users.** You pick the gate seeds on day 77 (platform S15). As in Stage A's
-   command, the gate job refuses every seed already used, unless run with `--rehearsal`,
-   which marks every output. Each of the 20 gated cells holds at least 400 shortfalls
-   (platform S18): the gate job adds users until it does. With 400, a 60% rate is known to
-   about ±5 points.
-6. **Reading a line.** Every rate is printed with its count, dataset id and a 95% interval
-   from a bootstrap over users (2,000 resamples, as in Stage A): one user's days move
-   together. A line passes on its point estimate. A miss with the line inside the interval
-   is unclear: that cell runs once more, on a new seed with twice the users, and the second
-   reading is final. Read once, 20 cells would fail a good system (5 points above every
-   mark) about one time in three. Numbers are made where Stage A made them, on the laptop
-   from the lock file, and the report names its environment: ETS figures can differ from
-   the container in the last digit (`ml-gate.md`, "Where the gate runs").
-7. **Frozen candidate, sealed pack.** Models, thresholds, prompts and pipeline are tagged
-   `stage-b-rc` on day 77; nothing is retrained or released during the evaluation. Only
-   then is the sealed pack merged: two income types and two scenarios that the model
-   builders never saw (7.2).
-8. **Passive scoring.** In accuracy runs the simulated users do not react to alerts: an
-   alert that works would erase the shortfall it predicted (7.9).
-9. **The baseline in gate runs** is the Stage A simulation as tagged (`stage-a-v0.2`, or
-   `v0.3` after a retry; 7.1), alerting at `risk.DEFAULT_THRESHOLD = 0.10` on the 7-day
-   chance. Its pool and range come from Stage A's one reference population
-   (`forecast/reference.py`: 300 standard-config accounts on seed 4242), never the users
-   scored (Stage A decision 4), on `gen-v2`'s dates (step 6; section 12). For a comparison
-   at the same false-alarm rate, its threshold is moved until its rate equals the
-   candidate's.
-
-**Counting rules** (daily scoring; Stage A scored once a week):
-
-- **Shortfall:** the first day an account's end-of-day balance is below $0 after a day at or
-  above $0: Stage A's event (`eval/metrics.py`), checked every day.
-- **Alert:** sent on the first night the 7-day chance reaches the threshold; then none to
-  that user for 7 days. **Caught:** an alert went out 1 to 7 days before the shortfall.
-- **False alarm:** an alert with no shortfall in the 7 days after it. Per user per month =
-  false alarms ÷ user-days at or above $0 × 30.4. "The limit" is 1 per user per month.
-- **Threshold:** one per cold-start stage (7.6), set on tuning seeds as the lowest 0.05 step
-  that gives at most 0.5 false alarms per user per month, then frozen.
+  below; a lettered row is part of its row. The pass mark, the limit, the oracle and how a
+  line is read are fixed in 2.1.
 
 "Today" is the baseline at 0.10, the last figure committed on `main` (sources in 7.1),
 scored weekly. The Stage A gate run on 2026-12-21 sets each from a fresh seed, and step 9
@@ -178,6 +116,74 @@ is dropped; row 7 is read on 7b and 7c alone. The stage can still pass.
 | An accuracy row (1–6) fails | **One retry.** Up to 28 days of model work, then new seeds, a new sealed pack and a full rerun. Review on day 112 (2027-04-13). Stage C stays closed |
 | An accuracy row fails the rerun | **KILL.** Stage C does not open. Trained models are switched off; the app falls back to the Stage A simulation, and you decide whether it stays up as a demo. A decision record says which rows failed, on which sets, and whether the fault is in the models or the generator. Event store, generator and harness are kept. Next comes a new memo |
 | Only rows 7–11 fail | **HOLD.** A defect, not a verdict on the idea. Stage C stays closed until the row is fixed and measured again; system rows need 28 more nights. A row 7 miss also switches LLM text off. Still open on day 140 (2027-05-11), it comes to you: more time, or KILL |
+
+### 2.1 How the test is run
+Nine rules, fixed now so the result cannot be bent later:
+
+1. **Frozen generator.** Tagged `gen-v2` on day 21: income, bills, spending, scenarios,
+   names, event shapes and the oracle. It is generator 2.0.0 (proposed: a major bump under
+   platform S13, the version and dataset-id rule in
+   [cross-ml-platform.md](cross-ml-platform.md), since dates and amounts change; `main` is 1.3.0). Dataset ids keep Stage
+   A's form, `gen<version>-<config hash>-s<seed>`, and its checksum guard gets the new entry.
+   A later change needs a new version, your sign-off and a rerun of its checks (7.2). Gate
+   numbers may change, in writing, until day 21; not after.
+2. **A test that can fail.** Before the freeze, on open sets: the naive forecast (repeat
+   last week: 25.8% caught on development seeds, 25.5% in the seed-11 rehearsal; the Stage
+   A plan, 7.3, and [ml-gate.md](ml-gate.md)) must fail rows 1–3, the oracle must
+   clear 75% on row 1, and the baseline must fail at least one of rows 2–6. If one of these
+   or a realism check (7.2) fails, nothing is frozen: the fix and the rerun come first, and
+   every later date, day 84 included, moves by the days lost. Over 14 days lost comes to
+   you.
+3. **One rule raises a line.** A row, or a cell of row 2, that the baseline already passes
+   on those open sets gains one condition: no worse than the baseline on the same gate
+   users (share caught at the same false-alarm rate; for row 4, the largest gap). Rows 1
+   and 5 carry it already.
+4. **The oracle and the pass mark.** The oracle (step 4) runs the generator forward from a
+   user's true state. It knows the settings, the schedule and every draw up to today, and
+   no future random draw: not tomorrow's spending, not when a scenario starts. Its share
+   caught is read at 1.0 false alarm per user per month. The **pass mark** of every
+   accuracy cell (rows 1–3 and 6) is the lower of 60% and 0.8 × the oracle's share caught
+   on the same users.
+5. **Held-out users.** You pick the gate seeds on day 77 (platform S15, the hold-out
+   rules). Stage A's command refuses a fixed list of seeds (42, 4242, 1207 and 11–17)
+   unless run with `--rehearsal`, which marks every output. Stage B's job extends that list
+   to every seed it uses for training, tuning or open sets. Each of the 20 gated cells
+   (section 6, "Gate job size") holds at least 400 shortfalls (platform S18, sample
+   sizes): the gate job adds users until it does. With 400, a 60% rate is known to
+   about ±5 points.
+6. **Reading a line.** Every rate is printed with its count, dataset id and a 95% interval
+   from a bootstrap over users (2,000 resamples, as in Stage A): one user's days move
+   together. A line passes on its point estimate. A miss with the line inside the interval
+   is unclear: that cell runs once more, on a new seed with twice the users, and the second
+   reading is final. Read once, 20 cells would fail a good system (5 points above every
+   mark) about one time in three. Numbers are made where Stage A made them, on the laptop
+   from the lock file, and the report names its environment: ETS figures can differ from
+   the container in the last digit (`ml-gate.md`, "Where the gate runs").
+7. **Frozen candidate, sealed pack.** Models, thresholds, prompts and pipeline are tagged
+   `stage-b-rc` on day 77; nothing is retrained or released during the evaluation. Only
+   then is the sealed pack merged: two income types and two scenarios that the model
+   builders never saw (7.2).
+8. **Passive scoring.** In accuracy runs the simulated users do not react to alerts: an
+   alert that works would erase the shortfall it predicted (7.9).
+9. **The baseline in gate runs** is the Stage A simulation as tagged (`stage-a-v0.2`, or
+   `v0.3` after a retry; 7.1), except that its reference config is rebuilt on `gen-v2`'s
+   dates (step 6; section 12). It alerts at `risk.DEFAULT_THRESHOLD = 0.10` on the 7-day
+   chance. Its pool and range come from Stage A's one reference population
+   (`forecast/reference.py`: 300 standard-config accounts on seed 4242), never the users
+   scored (Stage A decision 4). For a comparison
+   at the same false-alarm rate, its threshold is moved until its rate equals the
+   candidate's.
+
+**Counting rules** (daily scoring; Stage A scored once a week):
+
+- **Shortfall:** the first day an account's end-of-day balance is below $0 after a day at or
+  above $0: Stage A's event (`eval/metrics.py`), checked every day.
+- **Alert:** sent on the first night the 7-day chance reaches the threshold; then none to
+  that user for 7 days. **Caught:** an alert went out 1 to 7 days before the shortfall.
+- **False alarm:** an alert with no shortfall in the 7 days after it. Per user per month =
+  false alarms ÷ user-days at or above $0 × 30.4. "The limit" is 1 per user per month.
+- **Threshold:** one per cold-start stage (7.6), set on tuning seeds as the lowest 0.05 step
+  that gives at most 0.5 false alarms per user per month, then frozen.
 
 ## 3. Scope
 - **In:**
@@ -298,7 +304,7 @@ Dependabot proposes their updates; none merges without review ([infra-pin-rest.m
 | `forecast/reference.py`: one reference population, cached per date; 1,000 paths, seed 0; each account's own random streams, so a batch equals one account alone | The baseline's pool; step 13's "nightly equals batch" test | [ml-one-pool.md](ml-one-pool.md), [ml-account-streams.md](ml-account-streams.md) |
 | `run.py`'s forecast record: 14 days of P10/P50/P90, both chances, the rule and `warned`, quoted bills, `pay_expected`, commit, dataset and reference ids | The shape of the `forecasts` and `alerts` rows; the facts object (7.8) | [ml-forecast-record.md](ml-forecast-record.md), [ml-until-dates.md](ml-until-dates.md) |
 | `eval/pilot.py`'s message check: every figure in a message against its record (118,614 figures, 0 wrong) | Where the figure check starts (7.8, step 31) | [ml-pilot.md](ml-pilot.md) |
-| `messages/weekly.py`: "Heads up" on the 7-day chance only; under 60 days of history, never "on track" | The template, the baseline and the fallback. Step 14 replaces the 60-day line with the cold-start stages | [ml-short-history.md](ml-short-history.md) |
+| `messages/weekly.py`: "Heads up" on the 7-day chance only; under 60 days of history, never "on track" | The template, the baseline and the fallback. Step 14 replaces the 60-day line with the cold-start stages | [ml-one-rule.md](ml-one-rule.md), [ml-short-history.md](ml-short-history.md) |
 | `recurring/detect.py`'s lost-pay rule | Scheduled flows and the stage rule (7.6) | [ml-lost-pay.md](ml-lost-pay.md) |
 | Generator 1.3.0: manifest, dataset id, checksum guard, invented names and the name test | `gen-v2` keeps all of them | [ml-dataset-id.md](ml-dataset-id.md), [ml-invented-names.md](ml-invented-names.md) |
 | `data/exporters.py` (`L1`–`L7`) and the importer with neutral labels | Realism check 4 (7.2) | [ml-exporters.md](ml-exporters.md), [ml-layout-labels.md](ml-layout-labels.md) |
@@ -348,25 +354,28 @@ the real or fast clock, and the account reconciled. Gate sets do not count. Live
 user-months by day 84 (estimate). Replay cohort: 2,000 customers × 12 simulated months:
 about 24,000, or 730,000 user-days.
 
-Estimates. Seed 42 has 0.31 shortfalls per account per month (906 in 500 accounts × 180
-days), so the replay should hold about 7,300; it is doubled until the open-set headline
-moves by under 1 point (platform S18). Salaried accounts go short least: 0.0235 times per
-account per month on seed 42 (6 shortfalls), 0.068 on eight more seeds (150; scratch run).
-At the lower rate, 400 salaried shortfalls need about 1,400 accounts for 12 months.
+Estimates, all from a scratch run with daily scoring (not committed). Seed 42 has 0.31
+shortfalls per account per month (906 in 500 accounts × 180 days), so the replay should
+hold about 7,300; it is doubled until the open-set headline moves by under 1 point (platform
+S18). Salaried accounts go short least: 0.0235 times per account per month on seed 42 (6
+shortfalls) and 0.068 on eight more seeds (150). Stage A's 7.2, scored weekly, counts 7
+salaried shortfalls on seed 42. At the lower rate, 400 salaried shortfalls need about 1,400
+accounts for 12 months.
 
 **Gate job size**
 
 | Part | Cells | User-days (estimate) |
 |---|---|---|
-| Standard users by income type (rows 1 and 4–6) | 5 | 0.7 million; salaried alone 511,000 |
-| Open hard sets (row 2) | 9 | 1.1 million: 98,000 to 149,000 a cell (counts in the Stage A plan, 7.3) |
+| Standard users, default income mix (rows 1, 4 and 5) | 1 | Inside the 0.7 million below |
+| Standard users by income type (row 6) | 5 | 0.7 million; salaried alone 511,000 |
+| Open hard sets (row 2) | 9 | 1.1 million: 98,000 to 149,000 a cell (estimate, scaled from the Stage A plan's 7.3 counts) |
 | Sealed pack (row 2) | 4 | 0.5 million |
 | Cold start (row 3) | 1 | 0.1 million |
 | Sensitivity on the candidate (7.2, check 6) | 6 runs × 3 pooled sets | 1.3 million |
 | Total | | 3.7 million |
 
-Row 1 is read on the default income mix; users added to fill one income type count only in
-that type's cell. Run time, the time limit and the fallbacks: sections 11 and 12.
+That is 20 gated cells. Row 1 is read on the default income mix; users added to fill one
+income type count only in that type's cell. Run time, the time limit and the fallbacks: sections 11 and 12.
 
 **Retention and deletion**
 
@@ -404,13 +413,17 @@ held-out and ungated rows, unprinted since by its 7.5 rule.
 | By income type | Salaried 79.2% to freelance 91.0%: lowest ÷ highest 0.87 | L |
 | Stated chance | Up to 17 points too high: shown 76%, happened 59%. 7 of the 9 tenths above 10% are off by more than 10 points | A |
 
-Cautions. A's rows predate steps 5, 8 and 9a, so they will move. The Stage A gate run
-prints them on a fresh seed at 12,000 accounts: the figures Stage B starts from are set
-from that run. Runs differ: cold start reads 41.3% here and 45.8% in A's 12,000-account
-batch; hence the bootstrap over users. The simulation works much as the
-generator does (a schedule plus random spending), which flatters it, and 0.10 was chosen on
-the seeds it is reported on (platform A2). Scored daily, seed 42 reads 96% caught at 0.66
-false alarms (scratch run; step 13 re-measures), so thresholds are set at 0.5.
+Cautions:
+
+- A's rows predate steps 5, 8 and 9a, so they will move. The Stage A gate run prints them
+  on a fresh seed at 12,000 accounts; the figures Stage B starts from are set from that run.
+- Runs differ: cold start reads 41.3% here and 45.8% in A's 12,000-account batch. Hence the
+  bootstrap over users.
+- The simulation works much as the generator does (a schedule plus random spending), which
+  flatters it.
+- 0.10 was chosen on the seeds it is reported on (platform A2).
+- Scored daily, seed 42 reads 96% caught at 0.66 false alarms (scratch run; step 13
+  re-measures). So thresholds are set at 0.5.
 
 ### 7.2 The generator, the test sets and realism
 | Part | Today | `gen-v2` adds |
