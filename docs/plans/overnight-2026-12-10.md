@@ -59,4 +59,4 @@ Not done, as planned: no merges, no Table B, no Railway, and steps 3, 4, 7 and 1
 started (they wait on decisions 3, 6 and 12). PR #14 (step 9a) still needs your
 acceptance and the decision 4(b) answer.
 
-Merge order: #14 → #17 and #18 (retarget each to `main`); #15 → #16 (retarget to `main`).
+Merged on 2026-12-10 in that order: #14, #15, #16, #17, #18, each tested on top of main in the Docker `test` container first. Steps 9a and 8 were accepted on Table A. Decision 4(b) was decided as changed by step 9a.
