@@ -160,3 +160,18 @@ def test_cli_rejects_names_as_participant_ids(tmp_path, capsys):
     with pytest.raises(SystemExit):
         main([str(_write(tmp_path, CHASE)), "--participant", "Jane Doe", "--out", str(tmp_path)])
     assert "not a name" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("layout", ["L1", "L4"])
+def test_a_one_day_newest_first_file_reads_its_order_from_the_balance(tmp_path, layout):
+    """A late opener's first weekly file can hold one day only (gate rehearsal, seed 11):
+    the dates show no order, so the running balance must."""
+    from shortfall_ml.data.exporters import write_export
+    day = pd.Timestamp("2026-10-29")
+    txns = pd.DataFrame({"account_id": "acct_0001", "date": [day] * 4,
+                         "amount": [41.63, -3.00, -6.38, -521.73],
+                         "description": ["RIDE APP INSTANT PAY", "FUEL STOP 14", "ONLINE STORE ORDER", "CLINIC COPAY"]})
+    exp = write_export(txns, -3084.30, layout, tmp_path)
+    res = read_export(exp.path, "acct_0001")
+    assert res.opening_source == "balance_column" and res.opening_balance == pytest.approx(-3084.30)
+    assert list(res.transactions["amount"]) == [41.63, -3.00, -6.38, -521.73]

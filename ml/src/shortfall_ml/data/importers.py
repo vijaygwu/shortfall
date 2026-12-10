@@ -223,8 +223,10 @@ def read_export(path: str | Path, account_id: str, current_balance: float | None
     if flip_sign:
         frame["amount"] = -frame["amount"]
 
-    # Put rows in time order, keeping the bank's order within a day.
-    if frame["date"].iloc[0] > frame["date"].iloc[-1]:
+    # Put rows in time order, keeping the bank's order within a day. A file whose rows all
+    # fall on one day shows no order by date; a running balance, if there is one, shows it.
+    first, last = frame["date"].iloc[0], frame["date"].iloc[-1]
+    if first > last or (first == last and _newest_first_by_balance(frame)):
         frame = frame.iloc[::-1]
     frame = frame.reset_index(drop=True)
 
@@ -307,6 +309,19 @@ def _headerless(rows: list[list[str]]) -> pd.DataFrame:
         "amount": [parse_amount(r[1]) if len(r) > 1 else np.nan for r in body],
         "description": [r[-1] for r in body],
     })
+
+
+def _balance_steps_ok(bal: np.ndarray, amt: np.ndarray) -> int:
+    """How many rows' running balance equals the row before plus this row's amount."""
+    return int(np.isclose(bal[1:], bal[:-1] + amt[1:], atol=0.015).sum())
+
+
+def _newest_first_by_balance(frame: pd.DataFrame) -> bool:
+    """For a file on one day: True when its running balance only adds up read bottom to top."""
+    if "balance" not in frame or len(frame) < 2 or frame["balance"].isna().any():
+        return False
+    bal, amt = frame["balance"].to_numpy(float), frame["amount"].to_numpy(float)
+    return _balance_steps_ok(bal[::-1], amt[::-1]) > _balance_steps_ok(bal, amt)
 
 
 def _opening_balance(frame: pd.DataFrame, begin_balance, current_balance, report) -> tuple[float, str]:
