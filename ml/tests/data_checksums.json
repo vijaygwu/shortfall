@@ -2,5 +2,9 @@
   "1.2.0": {
     "hard": "62fa466312f139cb86a36ac75ad0735b74c98cbaf05b7fdfc775382e17cbc812",
     "standard": "a6079ed9e45773d55019c15b8b1e9613e782f113e293d16ebf87fd00491f66a3"
+  },
+  "1.3.0": {
+    "hard": "39cb8de409c81fe6e878cf1a367015e04aa45d2b8f3bf70fe86ce128a8fe44a8",
+    "standard": "94e69e61db1f5ccb54d5fe6a65731ecda2fa48fa2524bb19fc28803cda91edd9"
   }
 }

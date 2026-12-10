@@ -7,7 +7,7 @@ shape before any modelling code sees it:
     account_id   str        stable id for one synthetic account
     date         datetime64 posting date (day resolution)
     amount       float      signed dollars: + money in, - money out
-    description  str        raw bank description, e.g. "NETFLIX.COM 866-579"
+    description  str        raw bank description, e.g. "REELHAVEN.COM 866-579"
 
 Accounts carry an opening balance so the daily balance can be rebuilt:
 

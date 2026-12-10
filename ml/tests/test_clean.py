@@ -4,20 +4,22 @@ from shortfall_ml.clean import add_merchant, normalize
 
 
 @pytest.mark.parametrize("raw, expected", [
-    ("POS DEBIT AMAZON MKTPL*C6833L", "AMAZON MKTPL"),
-    ("AMAZON MKTPL*ZZ99QQ", "AMAZON MKTPL"),
-    ("UBER *DRIVER PAYOUT X1Y2Z3", "UBER DRIVER PAYOUT"),
+    ("POS DEBIT BAZAARLY MKTPL*C6833L", "BAZAARLY MKTPL"),
+    ("BAZAARLY MKTPL*ZZ99QQ", "BAZAARLY MKTPL"),
+    ("RIDEHOP *DRIVER PAYOUT X1Y2Z3", "RIDEHOP DRIVER PAYOUT"),
     ("ACME STAFFING PAYROLL PPD ID: 4821937", "ACME STAFFING PAYROLL"),
-    ("NETFLIX.COM 866-579", "NETFLIX.COM"),
-    ("SQ *TACO TRUCK", "TACO TRUCK"),
-    ("WALMART SUPERCENTER #4821", "WALMART"),
-    ("DEBIT CARD PURCHASE CVS/PHARMACY #89008", "CVS"),
-    ("SHELL OIL 57442113", "SHELL OIL"),
-    ("MCDONALD'S F12345", "MCDONALD'S"),
-    ("TARGET T-1234", "TARGET"),
-    ("STRIPE TRANSFER ST-AB12CD34", "STRIPE TRANSFER"),
-    ("DOORDASH*AB12C", "DOORDASH"),
-    ("ZELLE FROM R CHEN", "ZELLE FROM R CHEN"),
+    ("REELHAVEN.COM 866-579", "REELHAVEN.COM"),
+    ("QD *CORNER TACO TRUCK", "CORNER TACO TRUCK"),
+    ("POS DEBIT QD *CORNER TACO TRUCK", "CORNER TACO TRUCK"),
+    ("GRANARY SUPERCENTER #4821", "GRANARY"),
+    ("DEBIT CARD PURCHASE HEARTWOOD/PHARMACY #89008", "HEARTWOOD"),
+    ("MILEPOST FUEL 57442113", "MILEPOST FUEL"),
+    ("PATTY PALACE F12345", "PATTY PALACE"),
+    ("LANTERN GOODS T-1234", "LANTERN GOODS"),
+    ("LOOP STOP # 40213", "LOOP STOP"),
+    ("QUILLPAY TRANSFER ST-AB12CD34", "QUILLPAY TRANSFER"),
+    ("PLATEDROP*AB12C", "PLATEDROP"),
+    ("PEERWIRE FROM R CHEN", "PEERWIRE FROM R CHEN"),
     ("", "UNKNOWN"),
 ])
 def test_normalize(raw, expected):
@@ -25,7 +27,7 @@ def test_normalize(raw, expected):
 
 
 def test_same_merchant_collapses_across_store_numbers():
-    assert normalize("KROGER #754") == normalize("KROGER #120") == "KROGER"
+    assert normalize("HOLLOWAY FOODS #754") == normalize("HOLLOWAY FOODS #120") == "HOLLOWAY FOODS"
 
 
 def test_synthetic_recurring_streams_get_one_key_each(small_tables):

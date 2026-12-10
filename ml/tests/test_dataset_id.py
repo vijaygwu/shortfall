@@ -62,8 +62,32 @@ def test_manifest_is_written_beside_the_data(tmp_path):
     assert SynthConfig(**m["config"]) == cfg  # enough to regenerate
 
 
-def test_no_lender_or_brand_names_from_the_rename():
-    t = generate(replace(SynthConfig.from_yaml(CONFIGS / "synth_hard.yaml"), n_accounts=200))
-    text = " ".join(t["transactions"]["description"].unique()) + " " + " ".join(t["labels_recurring"]["name"])
-    for old in ("ALLY", "CAPITAL ONE", "STRIPE", "APPLE", "SQ *", "WESTLAKE", "MERCY", "ICLOUD"):
-        assert old not in text.upper()
+# The first word of every merchant key the generator can produce. Every company and brand
+# name in it is invented (CO-A6, finding 1); the rest are plain words. A new name in the
+# generator fails here until it is added, so each one is checked before it ships.
+KNOWN_FIRST_WORDS = {
+    "ACME", "ATM", "BASKETRUN", "BAZAARLY", "BEANLOFT", "BOARDWALK", "BRIGHT", "BRIGHTLANE", "CEDARLINK",
+    "CITY", "CONTOSO", "CORNER", "DENTAL", "ER", "FOURFOLD", "FRESHMART", "GEARHOUSE", "GLOBEX", "GRANARY",
+    "GREENSCAPE", "HARBOR", "HARBORSHIELD", "HARVEST", "HEARTWOOD", "HOLLOWAY", "INITECH", "IRONPINE",
+    "KESTREL", "KETTLE", "LABMARK", "LAKESIDE", "LANTERN", "LARKSPUR", "LOOP", "LUNA", "MAPLE", "METRO",
+    "MILEPOST", "MOBILE", "NICKEL", "NIGHTOWL", "NIMBUSVAULT", "NORTHWIND", "OAK", "OVERDRAFT", "PARKVIEW",
+    "PATTY", "PEBBLEPAY", "PEBBLETON", "PEERWIRE", "PINE", "PLATEDROP", "QUILLPAY", "REELHAVEN",
+    "REELHAVEN.COM", "RENT",
+    "RIDEHOP", "RIVERSIDE", "STONEBRIDGE", "SUMMITVALE", "SUNRISE", "TALLGRASS", "TALLYLATER", "THE",
+    "THRIFTLEAF", "TIDEWAVE", "TOWING", "TRUEWIND", "TUNEMEADOW", "UNION", "URGENT", "VALLEY", "VALLEYGRID",
+    "VET", "WHEELMATE", "WRENCHWORKS",
+}
+
+
+@pytest.mark.parametrize("key, n_merchants", [("standard", 69), ("hard", 90)])
+def test_generated_descriptions_clean_to_known_invented_merchants(key, n_merchants):
+    """1.3.0 renamed every real name; cleaning still gives one key per merchant, as many as before."""
+    from shortfall_ml.clean import add_merchant
+    t = generate(replace(SynthConfig.from_yaml(CONFIGS / GUARD_SETS[key]), n_accounts=200))
+    tx = add_merchant(t["transactions"]).merge(t["labels_transactions"], on="txn_id")
+    merchants = set(tx["merchant"])
+    assert len(merchants) == n_merchants and "UNKNOWN" not in merchants
+    assert not any(ch.isdigit() for m in merchants for ch in m)   # store numbers and references are gone
+    assert {m.split()[0] for m in merchants} <= KNOWN_FIRST_WORDS
+    assert {n.split()[0] for n in t["labels_recurring"]["name"]} <= KNOWN_FIRST_WORDS
+    assert (tx[tx["recurring_id"] != ""].groupby("recurring_id")["merchant"].nunique() == 1).all()

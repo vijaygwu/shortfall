@@ -59,7 +59,7 @@ def test_payment_app_descriptions_clean_to_the_same_merchant(tables, tmp_path):
     got = read_export(e.path, "p01", current_balance=e.current_balance).transactions
     assert (got["description"] != t["description"].to_numpy()).all()   # rebuilt with the type
     assert [normalize(d) for d in got["description"]] == [normalize(d) for d in t["description"]]
-    assert normalize("Card Purchase POS DEBIT ALDI 29693") == normalize("POS DEBIT ALDI 29693") == "ALDI"
+    assert normalize("Card Purchase POS DEBIT THRIFTLEAF 29693") == normalize("POS DEBIT THRIFTLEAF 29693") == "THRIFTLEAF"
 
 
 def test_a_row_that_posts_late_is_kept_on_refresh(tables, tmp_path):

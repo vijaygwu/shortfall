@@ -100,7 +100,7 @@ def test_bnpl_adds_four_payments_two_weeks_apart():
     t = _only("bnpl")
     tx = t["transactions"]
     for r in t["labels_scenarios"].head(5).itertuples():
-        pays = tx[(tx.account_id == r.account_id) & tx.description.str.match(r"(AFFIRM|KLARNA|AFTERPAY) PAYMENT")]
+        pays = tx[(tx.account_id == r.account_id) & tx.description.str.match(r"(PEBBLEPAY|TALLYLATER|FOURFOLD) PAYMENT")]
         days = pays["date"].sort_values().diff().dropna().dt.days
         assert len(pays) <= 4 and (days == 14).all()
 
