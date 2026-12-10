@@ -1,4 +1,4 @@
-"""Convert a bank's CSV export into the project schema (transactions + opening balance).
+"""Convert a bank-style CSV export into the project schema (transactions + opening balance).
 
 Every bank lays out its export differently. Instead of one rigid parser per bank, the
 importer finds the header row and maps columns by name, which covers the usual US
@@ -15,13 +15,14 @@ checking-account exports and small variations of them:
     anything else    a date column, a description column, and either a signed amount
                      or separate debit/credit columns
 
-These layouts are the commonly seen ones; a real export is the final test. Use
+The export writer (``data.exporters``) writes generated data in each of these layouts,
+as ``L1``-``L7``, so every one is tested end to end; no real export is ever imported. Use
 ``--flip-sign`` if money in shows as negative.
 
 Opening balance, in order of preference:
     1. a "Beginning balance" row (Bank of America)
     2. a running-balance column (Chase, Capital One, Bank of America)
-    3. ``current_balance`` given by the person: opening = current - sum of amounts
+    3. ``current_balance`` given on the command line: opening = current - sum of amounts
 
 Account and card number columns are dropped and never written out.
 
@@ -29,6 +30,10 @@ Only exports the export writer made from generated data are imported (Stage A, s
 decision 12; CO-A4). Each export needs the generator's ``manifest.json`` beside it, and
 the importer copies its dataset id into the participant folder as ``dataset.json``. With
 no manifest, or a participant folder already holding another dataset, it stops.
+
+All data is synthetic (docs/decisions/0003-synthetic-users-only.md). "Participant" in the
+flag, the ``data/participants`` folder and the function names is the first plan's word for
+one imported synthetic account; they are renamed only when Stage B reuses the code (CO-A3).
 
 CLI:
     python -m shortfall_ml.data.importers EXPORT.csv --participant p01 [--current-balance 523.10]
@@ -325,7 +330,7 @@ MATCH_DAYS = 3  # a transaction may change date between exports (pending -> post
 
 
 def merge_into(existing: pd.DataFrame | None, new: pd.DataFrame) -> pd.DataFrame:
-    """Add a new export to a participant's history without double-counting overlap.
+    """Add a new export to an account's imported history without double-counting overlap.
 
     Rows dated outside the existing history are added. Rows inside it are added only if
     the history has no unmatched row with the same amount and description within

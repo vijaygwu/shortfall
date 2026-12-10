@@ -1,4 +1,5 @@
-# Participant and synthetic data never go into an image: data/ is mounted at run time.
+# Data never goes into an image (all of it is generated; decision 0003): data/ is
+# mounted at run time.
 data/
 **/*.csv
 **/*.parquet

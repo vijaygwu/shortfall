@@ -1,10 +1,12 @@
-# Stage A and the demo neobank in containers. data/ stays on this machine and is
-# mounted, never built in. Every published port is bound to 127.0.0.1 only.
+# Stage A and the demo neobank in containers. All data is synthetic (decision 0003).
+# data/ stays on this machine and is mounted, never built in. Every published port is
+# bound to 127.0.0.1 only.
 #
 # Stage A (dev image: dev extras, pytest, Jupyter)
 #   docker compose build
 #   docker compose run --rm test                                   # unit tests
-#   docker compose run --rm app python -m shortfall_ml.run --participant p01 --save
+#   docker compose run --rm app python -m shortfall_ml.run --participant s01 --save
+#                                    # after importing a generated export (README, "Run the synthetic pilot")
 #   docker compose up jupyter                                      # http://127.0.0.1:8888 (token in the log)
 #
 # Demo neobank (runtime image, the one Railway builds; fake customers, fake money)
@@ -35,7 +37,7 @@ x-demo: &demo
     DEMO_CUSTOMERS: ${DEMO_CUSTOMERS:-40}
 
 services:
-  # Imports and forecasts touch participant data: no network at all.
+  # Imports and forecasts need no network, so they get none at all.
   app:
     <<: *stage-a
     network_mode: none

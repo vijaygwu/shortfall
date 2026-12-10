@@ -1,25 +1,32 @@
 # shortfall
 
 An AI that predicts and prevents cash shortfalls for people with irregular income
-(gig, hourly, freelance). It starts as forecasts on top of people's existing bank
-accounts and grows, stage by stage, into a bank account with fair shortfall cover.
+(gig, hourly, freelance). It starts as forecasts on existing bank accounts and grows,
+stage by stage, into a bank account with fair shortfall cover.
 
-**Current stage: A — concierge forecasts.** See the decision memo in
-[`docs/memos/ai-first-neobank.md`](docs/memos/ai-first-neobank.md).
+**All users are synthetic, for good** ([decision 0003](docs/decisions/0003-synthetic-users-only.md)).
+There are no real participants, no recruiting, no payments and no real bank exports, and
+there never will be. Every gate is measured on generated data.
+
+**Current stage: A — a synthetic pilot of weekly forecasts.** See the plan in
+[`docs/plans/stage-a-concierge-forecasts.md`](docs/plans/stage-a-concierge-forecasts.md),
+the plans index in [`docs/plans/README.md`](docs/plans/README.md), and the decision memo in
+[`docs/memos/ai-first-neobank.md`](docs/memos/ai-first-neobank.md) (the source for product
+and ML design; its demand test no longer applies).
 
 | Stage | What | Gate to start |
 |---|---|---|
-| A | Weekly shortfall forecasts for 20 people, from a notebook | — (now) |
-| B | Forecast app on linked accounts | ≥ 5 of 20 pay $5/month and ≥ 60% of shortfalls caught, by 2026-12-22 |
-| C | Micro-advances with explainable underwriting | Fintech lawyer sign-off and 1,000+ user-months of data |
-| Bank | Account, debit card, shortfall cover via a banking partner | Stage C repayment and unit economics hold |
+| A | Synthetic pilot: weekly shortfall forecasts on held-out synthetic personas | — (now) |
+| B | Forecast app on synthetic linked accounts | A's synthetic gates: at least 60% of shortfalls caught 7 days ahead, at most 1 false alarm per user per month |
+| C | Simulated micro-advances with explainable underwriting | B's synthetic gates and 1,000+ synthetic user-months |
+| D | Account and debit card, mock-first (vendor sandboxes at most) | C: simulated advance economics work |
 
 ## Layout
 
 ```
 docs/       memos, decision records, compliance notes
 ml/         Python ML package (src/shortfall_ml), notebooks, configs, tests
-data/       local only, never committed (synthetic/ and participants/)
+data/       local only, never committed (synthetic/, exports/, participants/: all generated)
 services/   demo/: the demo neobank (fake customers, fake money), see "Demo on Railway"
 infra/      railway/: per-service Railway config for the demo
 scripts/    repo tooling (the pre-commit data guard)
@@ -45,27 +52,56 @@ ml/.venv/bin/pytest ml/tests
 ml/.venv/bin/jupyter nbconvert --to notebook --execute ml/notebooks/01_stage_a_forecast.ipynb --output-dir ml/notebooks/output
 ```
 
-## Forecast a real participant
+## Run the synthetic pilot
 
-1. Export 90 days of checking-account transactions as CSV from the bank's website.
-   Save it under `data/participants/` (never committed). Remove account numbers if the
-   bank includes them; the importer also drops account-number columns.
-2. Import it under a short id, never a name:
+The pilot replay (`shortfall_ml/eval/pilot.py`, added by Stage A's step 10) draws a panel
+of synthetic accounts and, date by date, writes each one's export, imports it and
+forecasts it, then scores the saved forecasts:
+
+```bash
+ml/.venv/bin/python -m shortfall_ml.eval.pilot --help   # options: --config --seed --n-accounts --out --jobs
+```
+
+The same path by hand, for one synthetic account. Every step uses generated data only: the
+importer and `run.py` stop on data with no dataset id (Stage A, step 4).
+
+1. Generate a dataset. This writes `data/synthetic/`, with a `manifest.json` holding its
+   dataset id:
 
    ```bash
-   ml/.venv/bin/python -m shortfall_ml.data.importers data/participants/export.csv --participant p01
-   # no running-balance column in the export? add your balance today:
+   ml/.venv/bin/python -m shortfall_ml.data.synth --config ml/configs/synth.yaml
+   ```
+
+2. Write one account's history as a CSV export with the export writer
+   (`shortfall_ml/data/exporters.py`, layouts `L1`–`L7`). It copies the manifest beside
+   the export:
+
+   ```bash
+   ml/.venv/bin/python -c "
+   import pandas as pd
+   from shortfall_ml.data.exporters import write_export
+   t = pd.read_csv('data/synthetic/transactions.csv'); a = pd.read_csv('data/synthetic/accounts.csv')
+   acct = a['account_id'].iloc[0]
+   print(write_export(t[t['account_id'] == acct], a['opening_balance'].iloc[0], 'L1',
+                      'data/exports', manifest='data/synthetic/manifest.json').path)"
+   ```
+
+3. Import it under a short id. The importer reads the manifest beside the export and
+   copies the dataset id into `data/participants/s01/` (the folder and flag keep the
+   first plan's name, "participant"; each one is a synthetic account):
+
+   ```bash
+   ml/.venv/bin/python -m shortfall_ml.data.importers data/exports/acct_0001_L1_*.csv --participant s01
+   # a layout with no balance column (L3, L5, L6, L7)? give the balance after the export:
    #   --current-balance 523.10
    ```
 
-   Understood layouts: Chase, Bank of America, Wells Fargo, Capital One, Citi, Cash App,
-   and any export with a date, a description and an amount (or debit/credit) column.
-   Check the printed summary: dates covered, money in/out and the ending balance should
-   match the bank's website. Use `--flip-sign` if deposits come out negative.
-3. Forecast and print the weekly message:
+   Check the printed summary: dates covered, money in and out, the ending balance and
+   the dataset id.
+4. Forecast and print the weekly message. Its first line names the dataset:
 
    ```bash
-   ml/.venv/bin/python -m shortfall_ml.run --participant p01 --save
+   ml/.venv/bin/python -m shortfall_ml.run --participant s01 --save
    ```
 
    The alert threshold defaults to 0.10 (see `shortfall_ml/risk/shortfall.py` and `docs/plans/ml-forecast-followup.md`).
@@ -89,9 +125,9 @@ running the real Stage A forecasts and showing the weekly shortfall messages a
 customer would get. It exists to show the product, not to run it.
 
 **Fake data only.** Every page carries a "Demo: fake customers, fake money" banner.
-No real participant data, real names, real account numbers or real money ever go
-into the demo database, its seed, its logs or Railway. Participant data stays under
-`data/` on this machine (see Data rules). The demo is behind one shared password
+No real person's data, real names, real account numbers or real money ever go
+into the demo database, its seed, its logs or Railway. Generated Stage A data stays
+under `data/` on this machine (see Data rules). The demo is behind one shared password
 (`DEMO_PASSWORD`); it is not a security boundary for anything real, because there is
 nothing real behind it.
 
@@ -163,9 +199,11 @@ Two things to know once it is live:
 
 ## Data rules
 
-1. Real participant data never enters git. `data/` is gitignored and the pre-commit
-   guard blocks data files, account-like numbers and secrets.
+1. No real person's data, ever: no real bank export, yours included; no real name with
+   real details; no real account or card number. Everything is generated. `data/` is
+   gitignored and the pre-commit guard blocks data files, account-like numbers and
+   secrets.
 2. Notebooks are committed without outputs (nbstripout).
-3. Logic lives in `ml/src/`, not in notebooks, so the same tested code runs on
-   synthetic and real data.
+3. Logic lives in `ml/src/`, not in notebooks, so the notebooks, the pilot and the demo
+   run the same tested code.
 4. Synthetic data is regenerated from the seed in `ml/configs/synth.yaml`.
