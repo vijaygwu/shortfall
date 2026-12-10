@@ -120,9 +120,28 @@ These are today's numbers:
 | Freelance | 74 | 1,184 | 70 | 69 | too few to judge | 0.39 (0.26–0.54) | 0.772 (0.753–0.791) | $801 | $957 |
 
 The last column, ETS's mean error, is not pinned. It reads $957 for freelance on the
-laptop and $959 in the `test` container, because there is no lock file yet and the two
-install different statsmodels versions (FR-A3). Every simulation digit is the same in
-both. Once FR-A3's lock file merges, the ETS column can join the pin.
+laptop and $959 in the `test` container. This was first put down to versions, but FR-A3's
+lock file (`infra-lock-file.md`) showed the two already ran the same numpy, scipy and
+statsmodels. The difference is numpy's linear algebra library: Apple's Accelerate on
+macOS, OpenBLAS on Linux. A lock file cannot pin that, so the ETS column stays out of the
+pin and gate numbers are stated from the `test` container (below). Every simulation digit
+is the same in both.
+
+## Where the gate runs
+
+The gate run and its rehearsals run in the Docker `test` image, which installs
+`requirements/dev.lock`. From the repo root, into a new, empty folder outside the repo:
+
+```bash
+mkdir -p ~/shortfall-gate/seed-N
+docker compose build test
+GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
+```
+
+The `gate` service (`docker-compose.yml`) is the `test` image with no network, `GATE_OUT`
+mounted at `/out` and `--out /out` passed to the command; add `--rehearsal` for a
+development seed. Only ETS figures can differ from a laptop run, and only in the last
+digit.
 
 T4b passes: $801 against $814. This is the re-measurement that decision 7 asks for
 before rehearsal 1.
