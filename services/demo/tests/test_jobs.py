@@ -200,6 +200,24 @@ def test_compute_metrics_skips_short_history(engine, monkeypatch):
     assert repo.metrics(engine) == {}
 
 
+def test_messages_say_how_much_history_they_have(engine, monkeypatch):
+    # Stage A decision 6: under 60 days of history, never "on track".
+    monkeypatch.setenv("DEMO_HISTORY_DAYS", "40")
+    jobs.seed(engine)
+    with engine.connect() as c:
+        msgs = [m for (m,) in c.execute(select(alerts.c.message)).all()]
+    assert len(msgs) == N
+    for m in msgs:
+        assert "of your history. I need about 60 to learn your bills and pay." in m
+        assert "on track" not in m
+
+
+def test_long_history_messages_do_not_mention_history(seeded):
+    with seeded.connect() as c:
+        msgs = [m for (m,) in c.execute(select(alerts.c.message)).all()]
+    assert msgs and not any("of your history" in m for m in msgs)
+
+
 def test_names_are_unique_beyond_the_pair_list():
     from shortfall_demo.names import FIRST_NAMES, LAST_NAMES, make_names
     n = len(FIRST_NAMES) * len(LAST_NAMES) + 50

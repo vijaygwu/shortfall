@@ -62,6 +62,16 @@ def test_forecast_participant_end_to_end(imported, capsys):
     assert "saved to" in capsys.readouterr().out
 
 
+def test_short_history_reaches_the_message(imported):
+    root, original, _ = imported
+    as_of = original["date"].min() + pd.Timedelta(days=29)   # day 30, counting the first day
+    f = forecast_participant(root / "p01", as_of=str(as_of.date()))
+    assert f["history_days"] == 30
+    assert "- I have 30 days of your history. I need about 60 to learn your bills and pay." in f["message"]
+    assert "on track" not in f["message"]
+    assert "WARNING: under 60 days of history" in render(f)
+
+
 def test_run_explains_missing_import(tmp_path):
     with pytest.raises(SystemExit, match="no imported data"):
         run_main(["--participant", "p09", "--data", str(tmp_path)])
