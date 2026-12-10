@@ -19,7 +19,7 @@ CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 # The last column, ETS's mean error, is printed but not pinned: it moves with the
 # statsmodels version ($957 on the laptop, $959 in the test container) until FR-A3's lock
 # file pins the libraries. Every simulation digit is the same in both.
-SEED_42_ID = "gen1.2.0-3bf9e9a2-s42"
+SEED_42_ID = "gen1.3.0-3bf9e9a2-s42"
 SEED_42_ROWS = [
     "| All forecasts | 500 | 8,000 | 418 | 387 | 92.6% (90.2–94.8%) | 0.36 (0.32–0.41) | 0.824 (0.817–0.830) "
     "| $292 |",
@@ -147,7 +147,7 @@ def test_tiny_rehearsal_lists_every_test_and_group(tiny):
     assert len(res.rows) == 2 * 17 + 3 + 10 + 2
     did = G.dataset_id(G.gate_config(11, 120))
     assert f"`{did}`" in md and res.dataset_ids["gate set"] == did and f"`{SEED_42_ID}`" in md
-    assert "`gen1.2.0-6a536f62-s4242`" in md
+    assert "`gen1.3.0-6a536f62-s4242`" in md
     assert "95% interval" in md and "caught " in md
     # The ungated rows are reported, never PASS or FAIL.
     for ln in lines:

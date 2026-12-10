@@ -483,7 +483,7 @@ row is in [cross-ml-platform.md](cross-ml-platform.md) (ML-S5; its decision 9).
 
 ## Decisions needed from you
 
-- [ ] **1.** Merchant names in generated data (CO-A6). The two bank names are replaced in
+- [x] **1.** Merchant names in generated data (CO-A6). The two bank names are replaced in
   any case, before any Stage A dataset id exists (Stage A plan, step 1b and decision 11).
   For the rest: keep, replace every financial brand, or replace them all (proposed: one of
   the last two, before a public domain is attached). The Stage B plan's decision 16 and
@@ -491,7 +491,8 @@ row is in [cross-ml-platform.md](cross-ml-platform.md) (ML-S5; its decision 9).
   plan describes those names and does not quote them, and the five strings named in
   finding 1 (the processor, card reader, app store, auto lender and hospital) are replaced
   with invented ones in the Stage A plan's step 1b, with the lender names, under version
-  1.2.0. The wider choice is still open. Due 2026-12-10.
+  1.2.0. **Decided 2026-12-10:** replace every real brand with invented names. Done in
+  generator 1.3.0 (`ml-invented-names.md`): amounts, dates and Table A unchanged.
 - [ ] **2.** Export layouts: keep the bank names as format labels in the importer's existing
   code and tests, with no screen showing them (proposed), or rename them there too. The
   Stage A plan's export writers do not wait for the answer: everything that plan adds uses

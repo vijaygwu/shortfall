@@ -137,7 +137,7 @@ def new_bill(a, rng, n_days) -> dict:
 def bnpl(a, rng, n_days) -> dict:
     start = onset_day(rng, n_days)
     amount = round(float(rng.uniform(50, 200)), 2)
-    provider = str(rng.choice(["AFFIRM", "KLARNA", "AFTERPAY"]))
+    provider = str(rng.choice(["PEBBLEPAY", "TALLYLATER", "FOURFOLD"]))  # invented pay-later providers
     rid = a.stream(f"bnpl-{provider.lower()}", "bill", "biweekly", provider)
     days = [start + 14 * i for i in range(4)]
     for d in days:
@@ -152,7 +152,7 @@ def shock_cluster(a, rng, n_days, shock_min: float, shock_max: float) -> dict:
     k = int(rng.integers(2, 5))
     offs = sorted(rng.choice(10, size=k, replace=False))
     for o in offs:
-        desc = str(rng.choice(["ER VISIT COPAY", "TOWING SERVICE", f"AUTOZONE #{a.digits(4)}",
+        desc = str(rng.choice(["ER VISIT COPAY", "TOWING SERVICE", f"GEARHOUSE AUTO PARTS #{a.digits(4)}",
                                "VET EMERGENCY", "DENTAL CARE CENTER"]))
         a.add(start + int(o), -float(rng.uniform(shock_min, shock_max)), desc)
     end = min(start + int(offs[-1]), n_days - 1)

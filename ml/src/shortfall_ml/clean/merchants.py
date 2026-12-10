@@ -5,12 +5,14 @@ one hook for an LLM pass (``llm_normalize``) on descriptions the rules cannot
 resolve; it is not wired in yet.
 
 Examples:
-    "POS DEBIT AMAZON MKTPL*C6833L"         -> "AMAZON MKTPL"
-    "UBER *DRIVER PAYOUT X1Y2Z3"            -> "UBER DRIVER PAYOUT"
-    "ACME STAFFING PAYROLL PPD ID: 4821937" -> "ACME STAFFING PAYROLL"
-    "NETFLIX.COM 866-579"                  -> "NETFLIX.COM"
-    "SQ *TACO TRUCK"                        -> "TACO TRUCK"
-    "Card Purchase POS DEBIT ALDI 29693"    -> "ALDI"   (payment-app layout, below)
+    "POS DEBIT BAZAARLY MKTPL*C6833L"         -> "BAZAARLY MKTPL"
+    "RIDEHOP *DRIVER PAYOUT X1Y2Z3"           -> "RIDEHOP DRIVER PAYOUT"
+    "ACME STAFFING PAYROLL PPD ID: 4821937"   -> "ACME STAFFING PAYROLL"
+    "REELHAVEN.COM 866-579"                   -> "REELHAVEN.COM"
+    "QD *CORNER TACO TRUCK"                   -> "CORNER TACO TRUCK"
+    "Card Purchase POS DEBIT THRIFTLEAF 29693" -> "THRIFTLEAF"   (payment-app layout, below)
+
+Every merchant name here and in the generator is invented (CO-A6, finding 1).
 
 The payment-app layout (``L6``) has no description column: the importer rebuilds one
 from the transaction type, the notes and the sender or receiver, so every description
@@ -26,11 +28,12 @@ import pandas as pd
 _APP_TYPE = re.compile(r"^(CARD PURCHASE|DEPOSIT RECEIVED|PAYMENT SENT|PAYMENT RECEIVED|"
                        r"TRANSFER SENT|TRANSFER RECEIVED|P2P SENT|P2P RECEIVED)\s+")
 _PREFIXES = re.compile(r"^(POS DEBIT|DEBIT CARD PURCHASE|ACH DEBIT|CHECKCARD|PURCHASE AUTHORIZED ON)\s+")
-_SQUARE = re.compile(r"^(SQ|SQU|TST)\s*\*\s*")
+# A card reader's prefix before the seller's name: QD *CORNER TACO TRUCK.
+_CARD_READER = re.compile(r"^QD\s*\*\s*")
 _ACH_ID = re.compile(r"\s+(PPD|CCD|WEB)\s+ID:?\s*\S+.*$")
-# A reference code glued to a star: one with a digit anywhere (AMAZON MKTPL*C6833L,
-# DOORDASH*AB12C), or any code that ends the description (AMAZON MKTPL*ZZQQXX).
-# A word after a star in mid-description (UBER *DRIVER PAYOUT) is kept.
+# A reference code glued to a star: one with a digit anywhere (BAZAARLY MKTPL*C6833L,
+# PLATEDROP*AB12C), or any code that ends the description (BAZAARLY MKTPL*ZZQQXX).
+# A word after a star in mid-description (RIDEHOP *DRIVER PAYOUT) is kept.
 _STAR_REF = re.compile(r"\*\s*((?=[A-Z0-9]*\d)[A-Z0-9]{4,}\b|[A-Z0-9]{4,}$)")
 _STAR = re.compile(r"\s*\*\s*")
 _STORE_NO = re.compile(r"\s*(#\s*\d+|\b[FT]-?\d{3,}\b|\bST-[A-Z0-9]+\b)")
@@ -40,9 +43,8 @@ _SPACES = re.compile(r"\s+")
 
 # Known aliases after rule cleanup, for chains whose names vary.
 ALIASES = {
-    "WALMART SUPERCENTER": "WALMART",
-    "CVS/PHARMACY": "CVS",
-    "CIRCLE K": "CIRCLE K",
+    "GRANARY SUPERCENTER": "GRANARY",
+    "HEARTWOOD/PHARMACY": "HEARTWOOD",
 }
 
 
@@ -50,7 +52,7 @@ def normalize(description: str) -> str:
     s = (description or "").upper().strip()
     s = _APP_TYPE.sub("", s)
     s = _PREFIXES.sub("", s)
-    s = _SQUARE.sub("", s)
+    s = _CARD_READER.sub("", s)
     s = _ACH_ID.sub("", s)
     s = _STAR_REF.sub("", s)
     s = _STAR.sub(" ", s)

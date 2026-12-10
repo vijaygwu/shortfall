@@ -1,7 +1,7 @@
 """Importer tests on small made-up exports in each supported layout (synthetic only, no real data).
 
 Each export describes the same three transactions:
-    06/01 rent -900.00, 06/03 pay +1200.00, 06/05 Netflix -15.49
+    06/01 rent -900.00, 06/03 pay +1200.00, 06/05 Reelhaven -15.49
 with an opening balance of 1200.00 and an ending balance of 1484.51.
 """
 import math
@@ -19,7 +19,7 @@ DATASET = dataset_id(SynthConfig())
 EXPECTED_AMOUNTS = [-900.00, 1200.00, -15.49]
 
 CHASE = """Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #
-DEBIT,06/05/2026,"NETFLIX.COM 866-579",-15.49,ACH_DEBIT,1484.51,,
+DEBIT,06/05/2026,"REELHAVEN.COM 866-579",-15.49,ACH_DEBIT,1484.51,,
 CREDIT,06/03/2026,"ACME STAFFING PAYROLL PPD ID: 4821937",1200.00,ACH_CREDIT,1500.00,,
 DEBIT,06/01/2026,"RENT PAYMENT MAPLE COURT APTS",-900.00,ACH_DEBIT,300.00,,
 """
@@ -34,31 +34,31 @@ Date,Description,Amount,Running Bal.
 06/01/2026,Beginning balance as of 06/01/2026,,"1,200.00"
 06/01/2026,"RENT PAYMENT MAPLE COURT","-900.00","300.00"
 06/03/2026,"ACME STAFFING PAYROLL","1,200.00","1,500.00"
-06/05/2026,"NETFLIX.COM","-15.49","1,484.51"
+06/05/2026,"REELHAVEN.COM","-15.49","1,484.51"
 """
 
-WELLS = """"06/05/2026","-15.49","*","","NETFLIX.COM 866-579"
+WELLS = """"06/05/2026","-15.49","*","","REELHAVEN.COM 866-579"
 "06/03/2026","1200.00","*","","ACME STAFFING PAYROLL"
 "06/01/2026","-900.00","*","","RENT PAYMENT MAPLE COURT"
 """
 
 CAPITAL_ONE = """Account Number,Transaction Description,Transaction Date,Transaction Type,Transaction Amount,Balance
-4821,NETFLIX.COM,06/05/26,Debit,15.49,1484.51
+4821,REELHAVEN.COM,06/05/26,Debit,15.49,1484.51
 4821,ACME STAFFING PAYROLL,06/03/26,Credit,1200.00,1500.00
 4821,RENT PAYMENT MAPLE COURT,06/01/26,Debit,900.00,300.00
 """
 
 CITI = """Status,Date,Description,Debit,Credit
-Pending,06/06/2026,"SHELL OIL",40.00,
-Cleared,06/05/2026,"NETFLIX.COM",15.49,
+Pending,06/06/2026,"MILEPOST FUEL",40.00,
+Cleared,06/05/2026,"REELHAVEN.COM",15.49,
 Cleared,06/03/2026,"ACME STAFFING PAYROLL",,1200.00
 Cleared,06/01/2026,"RENT PAYMENT MAPLE COURT",900.00,
 """
 
 CASH_APP = """Transaction ID,Date,Transaction Type,Currency,Amount,Fee,Net Amount,Asset Type,Asset Price,Asset Amount,Status,Notes,Name of sender/receiver,Account
-k1,2026-06-05 09:12:44 EDT,Cash Card Debit,USD,-$15.49,$0,-$15.49,,,,CARD CHARGED,,Netflix,Visa Debit
-k2,2026-06-03 08:00:00 EDT,Direct Deposit,USD,"$1,200.00",$0,"$1,200.00",,,,DEPOSITED,,Acme Staffing,Visa Debit
-k3,2026-06-01 10:30:00 EDT,P2P Sent,USD,-$900.00,$0,-$900.00,,,,COMPLETE,June rent,Landlord,Visa Debit
+k1,2026-06-05 09:12:44 EDT,Cash Card Debit,USD,-$15.49,$0,-$15.49,,,,CARD CHARGED,,Reelhaven,Card Debit
+k2,2026-06-03 08:00:00 EDT,Direct Deposit,USD,"$1,200.00",$0,"$1,200.00",,,,DEPOSITED,,Acme Staffing,Card Debit
+k3,2026-06-01 10:30:00 EDT,P2P Sent,USD,-$900.00,$0,-$900.00,,,,COMPLETE,June rent,Landlord,Card Debit
 """
 
 
@@ -91,7 +91,7 @@ def test_each_layout_imports_the_same_history(tmp_path, text, kwargs, source):
 def test_citi_skips_pending_rows(tmp_path):
     res = read_export(_write(tmp_path, CITI), "p01", current_balance=1484.51)
     assert res.report["pending_skipped"] == 1
-    assert "SHELL OIL" not in set(res.transactions["description"])
+    assert "MILEPOST FUEL" not in set(res.transactions["description"])
 
 
 def test_account_number_column_is_dropped(tmp_path):
@@ -103,7 +103,7 @@ def test_account_number_column_is_dropped(tmp_path):
 def test_cash_app_description_combines_type_name_and_note(tmp_path):
     res = read_export(_write(tmp_path, CASH_APP), "p01", current_balance=1484.51)
     assert list(res.transactions["description"]) == [
-        "P2P Sent Landlord June rent", "Direct Deposit Acme Staffing", "Cash Card Debit Netflix"]
+        "P2P Sent Landlord June rent", "Direct Deposit Acme Staffing", "Cash Card Debit Reelhaven"]
 
 
 def test_missing_balance_asks_for_current_balance(tmp_path):

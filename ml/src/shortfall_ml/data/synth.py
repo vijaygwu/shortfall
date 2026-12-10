@@ -45,7 +45,9 @@ from . import scenarios as sc
 
 # 1.0.0: before the harder scenarios. 1.1.0: scenarios and held-out personas.
 # 1.2.0: invented names replace two lenders and five brands; amounts and dates unchanged.
-GENERATOR_VERSION = "1.2.0"
+# 1.3.0: every remaining real company or brand name becomes an invented one (CO-A6,
+# finding 1); amounts, dates and random draws unchanged.
+GENERATOR_VERSION = "1.3.0"
 
 PERSONAS = ["gig", "hourly", "freelance", "two_jobs", "salaried"]
 # Held-out personas: never in the default mix; used to test forecasts on income
@@ -140,8 +142,10 @@ class _Account:
 
 # --------------------------------------------------------------------------- income
 
-_GIG = {"UBER": "UBER *DRIVER PAYOUT", "DOORDASH": "DOORDASH DASHER PAYOUT",
-        "LYFT": "LYFT DRIVER PAYOUT", "INSTACART": "INSTACART SHOPPER PAY"}
+# Every company and brand name below is invented (CO-A6, finding 1).
+_GIG = {"RIDEHOP": "RIDEHOP *DRIVER PAYOUT", "PLATEDROP": "PLATEDROP COURIER PAYOUT",
+        "WHEELMATE": "WHEELMATE DRIVER PAYOUT", "BASKETRUN": "BASKETRUN SHOPPER PAY"}
+_TRANSFER = "PEERWIRE"  # the person-to-person transfer network
 _EMPLOYERS = ["ACME STAFFING", "SUNRISE HEALTH", "METRO LOGISTICS", "FRESHMART STORES", "CITY HOSPITALITY"]
 _SALARY_EMPLOYERS = ["NORTHWIND CORP", "CONTOSO LLC", "GLOBEX INC", "INITECH"]
 _CLIENTS = ["J MARTINEZ", "BRIGHTLINE STUDIO", "K OKAFOR", "OAKTREE EVENTS", "R CHEN", "BLUE DOOR CAFE"]
@@ -196,7 +200,7 @@ def _freelance_income(a: _Account) -> float:
         if rng.random() < rate:
             amount = mean_payment * rng.lognormal(0, 0.5) / np.exp(0.125)
             if rng.random() < 0.5:
-                a.add(day, amount, f"ZELLE FROM {rng.choice(clients)}")
+                a.add(day, amount, f"{_TRANSFER} FROM {rng.choice(clients)}")
             else:
                 a.add(day, amount, f"QUILLPAY TRANSFER ST-{a.alnum(8)}")
     return monthly
@@ -262,36 +266,38 @@ def _bills(a: _Account, monthly_income: float) -> float:
     total = 0.0
     rent = round(monthly_income * rng.uniform(0.28, 0.42), -1)
     prop = str(rng.choice(["MAPLE COURT", "RIVERSIDE", "PARKVIEW", "OAK HILL"]))
-    rent_desc = str(rng.choice([f"ACH DEBIT {prop} PROPERTY MGMT", f"RENT PAYMENT {prop} APTS", "ZELLE TO LANDLORD"]))
+    rent_desc = str(rng.choice([f"ACH DEBIT {prop} PROPERTY MGMT", f"RENT PAYMENT {prop} APTS",
+                                f"{_TRANSFER} TO LANDLORD"]))
     total += _monthly_bill(a, "rent", "RENT", rent_desc, lambda: rent, int(rng.integers(1, 4)))
 
     phone = round(rng.uniform(40, 95), 2)
-    carrier = str(rng.choice(["VERIZON WIRELESS PAYMENT", "T-MOBILE AUTOPAY", "AT&T MOBILITY BILL", "CRICKET WIRELESS"]))
+    carrier = str(rng.choice(["LARKSPUR WIRELESS PAYMENT", "TIDEWAVE AUTOPAY", "CEDARLINK MOBILITY BILL",
+                             "PEBBLETON WIRELESS"]))
     total += _monthly_bill(a, "phone", carrier.split()[0], carrier, lambda: phone, int(rng.integers(1, 28)), (1.0,))
 
     if rng.random() < 0.7:
         base = rng.uniform(60, 160)
-        util = str(rng.choice(["CITY POWER & LIGHT", "PG&E WEB ONLINE", "DUKE ENERGY PAYMENT"]))
+        util = str(rng.choice(["CITY POWER & LIGHT", "VALLEYGRID WEB ONLINE", "STONEBRIDGE ENERGY PAYMENT"]))
         total += _monthly_bill(a, "utilities", util.split()[0], util,
                                lambda: round(base * max(0.6, rng.normal(1, 0.12)), 2), int(rng.integers(5, 25)))
     if rng.random() < 0.55:
         ins = round(rng.uniform(90, 190), 2)
-        name = str(rng.choice(["GEICO", "PROGRESSIVE"]))
+        name = str(rng.choice(["HARBORSHIELD", "TRUEWIND"]))
         total += _monthly_bill(a, "car-insurance", name, f"{name} AUTO INS PMT", lambda: ins, int(rng.integers(1, 28)))
     if rng.random() < 0.35:
         loan = round(rng.uniform(220, 420), 2)
         name = str(rng.choice(["BRIGHTLANE AUTO", "SUMMITVALE AUTO"]))
         total += _monthly_bill(a, "car-loan", name, f"{name} LOAN PMT", lambda: loan, int(rng.integers(1, 28)))
     for key, name, desc, price, prob in [
-        ("netflix", "NETFLIX", "NETFLIX.COM 866-579", 15.49, 0.6),
-        ("spotify", "SPOTIFY", "SPOTIFY USA", 11.99, 0.5),
+        ("streaming-video", "REELHAVEN", "REELHAVEN.COM 866-579", 15.49, 0.6),
+        ("streaming-music", "TUNEMEADOW", "TUNEMEADOW USA", 11.99, 0.5),
         ("cloud-storage", "NIMBUSVAULT", "NIMBUSVAULT STORAGE BILL", 2.99, 0.3),
     ]:
         if rng.random() < prob:
             total += _monthly_bill(a, key, name, desc, lambda p=price: p, int(rng.integers(1, 28)), (1.0,))
     if rng.random() < 0.25:
         gym = round(rng.uniform(15, 45), 2)
-        total += _monthly_bill(a, "gym", "PLANET FITNESS", "PLANET FITNESS CLUB FEES", lambda: gym,
+        total += _monthly_bill(a, "gym", "IRONPINE FITNESS", "IRONPINE FITNESS CLUB FEES", lambda: gym,
                                int(rng.integers(1, 28)), (1.0,))
     if rng.random() < 0.12:
         care = round(rng.uniform(120, 250), 2)
@@ -306,21 +312,25 @@ def _bills(a: _Account, monthly_income: float) -> float:
 
 def _merchant(a: _Account) -> str:
     rng = a.rng
-    kind = rng.choice(["grocery", "gas", "food", "amazon", "pharmacy", "misc"],
+    kind = rng.choice(["grocery", "gas", "food", "online", "pharmacy", "misc"],
                       p=[0.28, 0.16, 0.26, 0.12, 0.06, 0.12])
     if kind == "grocery":
-        desc = str(rng.choice([f"WALMART SUPERCENTER #{a.digits(4)}", f"KROGER #{a.digits(3)}", f"ALDI {a.digits(5)}"]))
+        desc = str(rng.choice([f"GRANARY SUPERCENTER #{a.digits(4)}", f"HOLLOWAY FOODS #{a.digits(3)}",
+                               f"THRIFTLEAF {a.digits(5)}"]))
     elif kind == "gas":
-        desc = str(rng.choice([f"SHELL OIL {a.digits(8)}", f"CHEVRON {a.digits(6)}", f"CIRCLE K # {a.digits(5)}"]))
+        desc = str(rng.choice([f"MILEPOST FUEL {a.digits(8)}", f"KETTLE CREEK GAS {a.digits(6)}",
+                               f"LOOP STOP # {a.digits(5)}"]))
     elif kind == "food":
-        desc = str(rng.choice([f"MCDONALD'S F{a.digits(5)}", "CORNER TACO TRUCK", f"DOORDASH*{a.alnum(5)}",
-                               f"STARBUCKS STORE {a.digits(5)}"]))
-    elif kind == "amazon":
-        desc = f"AMAZON MKTPL*{a.alnum(6)}"
+        # QD *: an invented card reader's merchant prefix, which the cleaner strips.
+        desc = str(rng.choice([f"PATTY PALACE F{a.digits(5)}", "QD *CORNER TACO TRUCK", f"PLATEDROP*{a.alnum(5)}",
+                               f"BEANLOFT STORE {a.digits(5)}"]))
+    elif kind == "online":
+        desc = f"BAZAARLY MKTPL*{a.alnum(6)}"
     elif kind == "pharmacy":
-        desc = f"CVS/PHARMACY #{a.digits(5)}"
+        desc = f"HEARTWOOD/PHARMACY #{a.digits(5)}"
     else:
-        desc = str(rng.choice([f"TARGET T-{a.digits(4)}", f"DOLLAR GENERAL #{a.digits(5)}", f"7-ELEVEN {a.digits(5)}"]))
+        desc = str(rng.choice([f"LANTERN GOODS T-{a.digits(4)}", f"NICKEL DEPOT #{a.digits(5)}",
+                               f"NIGHTOWL MART {a.digits(5)}"]))
     prefix = rng.choice(["", "POS DEBIT ", "DEBIT CARD PURCHASE "], p=[0.6, 0.25, 0.15])
     return f"{prefix}{desc}"
 
@@ -352,8 +362,8 @@ def _spending(a: _Account, daily_budget: float, monthly_income: float, opening: 
             a.add(day, -amt, _merchant(a))
             balance -= amt
         if rng.random() < cfg.shock_daily_prob:
-            desc = str(rng.choice([f"AUTOZONE #{a.digits(4)}", "MIDAS AUTO SERVICE", "URGENT CARE CENTER",
-                                   "QUEST DIAGNOSTICS"]))
+            desc = str(rng.choice([f"GEARHOUSE AUTO PARTS #{a.digits(4)}", "WRENCHWORKS AUTO SERVICE",
+                                   "URGENT CARE CENTER", "LABMARK DIAGNOSTICS"]))
             shock = rng.uniform(cfg.shock_min, cfg.shock_max)
             a.add(day, -shock, desc)
             balance -= shock

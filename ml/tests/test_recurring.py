@@ -21,7 +21,7 @@ def test_detects_monthly_rent_and_biweekly_pay():
 
 def test_ignores_irregular_spending_and_overdraft_fees():
     days = ["2026-06-01", "2026-06-02", "2026-06-09", "2026-06-10", "2026-06-25", "2026-07-02"]
-    rows = [("a", d, -20.0, "KROGER") for d in days]
+    rows = [("a", d, -20.0, "HOLLOWAY FOODS") for d in days]
     rows += [("a", d, -35.0, "OVERDRAFT FEE") for d in ["2026-06-03", "2026-07-03", "2026-08-03"]]
     assert detect_recurring(_txns(rows)).empty
 
