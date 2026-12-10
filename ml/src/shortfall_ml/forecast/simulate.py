@@ -30,6 +30,7 @@ precomputed ``pool_stats`` as ``pool`` (see ``forecast.reference``).
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -129,46 +130,69 @@ def pool_stats(pool_txns: pd.DataFrame, as_of: pd.Timestamp) -> PoolStats:
     return PoolStats(rate, sizes, share, drops)
 
 
+def account_rngs(seed: int, as_of: pd.Timestamp, accounts) -> list[list[np.random.Generator]]:
+    """Each account's own random streams, keyed by (seed, forecast date, account id).
+
+    So an account's forecast is the same whether it is forecast alone, in a batch or in
+    any chunk of one, and whatever other accounts are in the batch. Each account gets
+    four independent streams, one per kind of draw: bill and pay amounts, past weeks,
+    income drops, shocks.
+    """
+    day = int((pd.Timestamp(as_of).normalize() - pd.Timestamp("1970-01-01")).days)
+    out = []
+    for a in accounts:
+        h = int.from_bytes(hashlib.sha256(str(a).encode()).digest()[:8], "little")
+        out.append([np.random.default_rng(c) for c in np.random.SeedSequence([int(seed), day, h]).spawn(4)])
+    return out
+
+
 def _block_draws(resid: pd.DataFrame | np.ndarray, dates: pd.DatetimeIndex, n_sims: int,
-                 rng: np.random.Generator, block: int = 7, index: pd.DatetimeIndex | None = None,
+                 rng, block: int = 7, index: pd.DatetimeIndex | None = None,
                  half_life: float | None = None, first: np.ndarray | None = None) -> np.ndarray:
-    """Fill the horizon with blocks of consecutive past residual days.
+    """Fill the horizon with blocks of consecutive past residual days, per account.
 
     Each block starts on a past day with the same weekday as the forecast day it fills,
     so weekday patterns line up. ``block=1`` gives independent weekday-matched days.
     ``resid`` may carry extra trailing dimensions (e.g. income and outflow parts); they
     are drawn with the same days. ``half_life`` weights recent start days more.
-    ``first`` is each account's first open day (a row of ``resid``): a drawn day before it
-    moves forward by whole weeks, so an account that opened late never draws the empty
-    days before it existed.
+
+    ``first`` is each account's first open day (a row of ``resid``). Start days are drawn
+    evenly from the account's own open days only, so an account that opened late never
+    draws the days before it existed and does not lean on its first week. An account
+    open less than a block draws any open day and wraps within its open days.
+
+    ``rng`` is one generator per account (``account_rngs``), or a single generator
+    used for every account in turn.
     """
     if isinstance(resid, pd.DataFrame):
         index, r = resid.index, resid.to_numpy()
     else:
         r = resid
     weekdays = index.weekday.to_numpy()
-    n_days, horizon = len(r), len(dates)
-    idx = np.empty((n_sims, horizon), dtype=int)
-    for h0 in range(0, horizon, block):
-        length = min(block, horizon - h0)
-        starts = np.flatnonzero((weekdays == dates[h0].weekday()) & (np.arange(n_days) + length <= n_days))
-        if starts.size == 0:
-            starts = np.arange(max(n_days - length + 1, 1))
-        p = None
-        if half_life:
-            age = (n_days - 1) - starts
-            w = 0.5 ** (age / half_life)
-            p = w / w.sum()
-        chosen = rng.choice(starts, size=n_sims, p=p)
-        idx[:, h0:h0 + length] = np.minimum(chosen[:, None] + np.arange(length), n_days - 1)
-    if first is None:
-        return r[idx]
-    f = np.clip(np.asarray(first, dtype=int), 0, n_days - 1)[None, None, :]
-    i3 = np.broadcast_to(idx[:, :, None], idx.shape + (f.shape[-1],))
-    i3 = np.where(i3 < f, i3 + 7 * -(-(f - i3) // 7), i3)       # forward by whole weeks
-    span = np.maximum(n_days - f, 1)
-    i3 = np.where(i3 > n_days - 1, f + (i3 - f) % span, i3)     # open under a week: wrap
-    return r[i3, np.arange(f.shape[-1])]
+    n_days, horizon, n_acc = len(r), len(dates), r.shape[1]
+    first = np.zeros(n_acc, dtype=int) if first is None else np.clip(np.asarray(first, dtype=int), 0, n_days - 1)
+    rngs = rng if isinstance(rng, (list, tuple)) else [rng] * n_acc
+    pos = np.arange(n_days)
+    out = np.empty((n_sims, horizon, *r.shape[1:]), dtype=r.dtype)
+    for j in range(n_acc):
+        f = first[j]
+        span = n_days - f
+        idx = np.empty((n_sims, horizon), dtype=int)
+        for h0 in range(0, horizon, block):
+            length = min(block, horizon - h0)
+            starts = pos[(pos >= f) & (weekdays == dates[h0].weekday()) & (pos + length <= n_days)]
+            wrap = starts.size == 0
+            if wrap:
+                starts = pos[f:]
+            p = None
+            if half_life:
+                w = 0.5 ** (((n_days - 1) - starts) / half_life)
+                p = w / w.sum()
+            chosen = rngs[j].choice(starts, size=n_sims, p=p)
+            run = chosen[:, None] + np.arange(length)
+            idx[:, h0:h0 + length] = f + (run - f) % span if wrap else run
+        out[:, :, j] = r[idx, j]
+    return out
 
 
 def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Timestamp,
@@ -182,8 +206,9 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
                       pool: PoolStats | None = None) -> ForecastResult:
     """``txns`` needs a ``merchant`` column; ``balances`` is date x account end-of-day balance."""
     as_of = pd.Timestamp(as_of)
-    rng = np.random.default_rng(seed)
     accounts = balances.columns
+    rngs = account_rngs(seed, as_of, accounts)   # every draw for an account comes from its own streams
+    n_acc = len(accounts)
     a_index = {a: j for j, a in enumerate(accounts)}
     hist_txns = txns[txns["date"] <= as_of]
     if streams is None:
@@ -192,16 +217,19 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
 
     # 1-2. Scheduled recurring flows with per-stream amount noise.
     flows = scheduled_flows(streams, dates[0], horizon)
-    sched = np.zeros((n_sims, horizon, len(accounts)))
+    sched = np.zeros((n_sims, horizon, n_acc))
     if not flows.empty:
         sd_map = streams.set_index(["account_id", "merchant", "kind"])["amount_sd"]
-        sd = flows.set_index(["account_id", "merchant", "kind"]).index.map(sd_map).to_numpy(dtype=float)
-        amt = flows["amount"].to_numpy()
-        draws = amt + rng.standard_normal((n_sims, len(flows))) * np.nan_to_num(sd)
-        draws = np.where(amt > 0, np.maximum(draws, 0), np.minimum(draws, 0))  # keep the sign
-        day_idx = (flows["date"] - dates[0]).dt.days.to_numpy()
-        acct_idx = flows["account_id"].map(a_index).to_numpy()
-        np.add.at(sched, (slice(None), day_idx, acct_idx), draws)
+        flows = flows.assign(_sd=flows.set_index(["account_id", "merchant", "kind"]).index.map(sd_map).to_numpy(dtype=float))
+        # Within an account, flows in date order; the name breaks ties only.
+        flows = flows.sort_values(["account_id", "date", "kind", "amount", "merchant"], kind="stable")
+        for acct, f in flows.groupby("account_id", sort=False):
+            j = a_index[acct]
+            amt = f["amount"].to_numpy()
+            draws = amt + rngs[j][0].standard_normal((n_sims, len(f))) * np.nan_to_num(f["_sd"].to_numpy())
+            draws = np.where(amt > 0, np.maximum(draws, 0), np.minimum(draws, 0))  # keep the sign
+            day_idx = (f["date"] - dates[0]).dt.days.to_numpy()
+            np.add.at(sched[:, :, j], (slice(None), day_idx), draws)
 
     # 3. Residual flows drawn as whole past weeks (block bootstrap), weekday-aligned, so a
     #    heavy or light week carries through instead of averaging out day by day.
@@ -210,7 +238,7 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
     first = ((opened - lb_start).dt.days.fillna(0).clip(lower=0)).to_numpy(dtype=int)
     if not (pooled_shocks or income_disruption):
         resid = residual_net(hist_txns, streams, accounts, lb_start, as_of)
-        irregular = _block_draws(resid, dates, n_sims, rng, block=block_days,
+        irregular = _block_draws(resid, dates, n_sims, [g[1] for g in rngs], block=block_days,
                                  half_life=recency_half_life, first=first)  # [sims, horizon, accounts]
     else:
         nonrec = _nonrecurring(hist_txns, streams)
@@ -227,22 +255,29 @@ def simulate_forecast(txns: pd.DataFrame, balances: pd.DataFrame, as_of: pd.Time
         parts = [own[own["amount"] > 0], own[own["amount"] <= 0]]
         wide = [p.groupby(["date", "account_id"])["amount"].sum().unstack("account_id")
                  .reindex(index=days, columns=accounts).fillna(0.0).to_numpy() for p in parts]
-        both = _block_draws(np.stack(wide, axis=-1), dates, n_sims, rng, block=block_days,
+        both = _block_draws(np.stack(wide, axis=-1), dates, n_sims, [g[1] for g in rngs], block=block_days,
                             index=days, half_life=recency_half_life,
                             first=first)  # [sims, horizon, accounts, 2]
         irr_in, irr_out = both[..., 0], both[..., 1]
         if income_disruption:
             p_drop, drops = pool.drop_share, pool.drop_ratios
             if p_drop > 0 and drops.size:
-                hit = rng.random((n_sims, len(accounts))) < p_drop
-                factor = np.where(hit, rng.choice(drops, size=(n_sims, len(accounts))), 1.0)
+                factor = np.ones((n_sims, n_acc))
+                for j in range(n_acc):
+                    g = rngs[j][2]
+                    hit = g.random(n_sims) < p_drop
+                    factor[:, j] = np.where(hit, g.choice(drops, size=n_sims), 1.0)
                 irr_in = irr_in * factor[:, None, :]
                 sched = np.where(sched > 0, sched * factor[:, None, :], sched)
         if pooled_shocks:
             rate, sizes = pool.shock_rate, pool.shock_sizes
             if rate > 0 and sizes.size:
-                hits = rng.random((n_sims, len(dates), len(accounts))) < rate
-                irr_out = irr_out - np.where(hits, rng.choice(sizes, size=hits.shape), 0.0)
+                shock = np.zeros((n_sims, len(dates), n_acc))
+                for j in range(n_acc):
+                    g = rngs[j][3]
+                    hits = g.random((n_sims, len(dates))) < rate
+                    shock[:, :, j] = np.where(hits, g.choice(sizes, size=hits.shape), 0.0)
+                irr_out = irr_out - shock
         irregular = irr_in + irr_out
 
     # 4. Balance paths.
