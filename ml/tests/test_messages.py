@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from shortfall_ml.clean import add_merchant
 from shortfall_ml.data import daily_balances, validate_accounts, validate_transactions
@@ -44,3 +45,51 @@ def test_message_reassures_when_on_track():
     msg = weekly_message("a", r, row, streams)
     assert "You look on track for the next two weeks." in msg and "Heads up" not in msg
     assert "Chance of going below $0 in the next 14 days: 0%." in msg
+
+
+# Decision 6: under 60 days of history the message says how much it has, never "on track".
+
+def test_short_history_without_a_warning_says_it_cannot_tell_yet():
+    r, row, streams = _toy(opening=3000.0, as_of="2026-08-28")
+    assert not row["alert"]
+    msg = weekly_message("a", r, row, streams, history_days=45, balance_today=3012.4)
+    lines = msg.splitlines()
+    assert lines[2] == "- I have 45 days of your history. I need about 60 to learn your bills and pay."
+    assert lines[3] == "- Balance today: $3,012."
+    assert "- Next expected pay: about $900 from Acme Payroll on Tue Sep 15." in lines
+    assert lines[-1] == "I can't yet say whether the next two weeks are safe."
+    assert "on track" not in msg and "Heads up" not in msg
+
+
+def test_short_history_with_a_warning_adds_the_history_line():
+    r, row, streams = _toy(opening=500.0, as_of="2026-08-28")
+    assert row["alert"]
+    want = weekly_message("a", r, row, streams).splitlines()
+    want.insert(2, "- I have 45 days of your history. I need about 60 to learn your bills and pay.")
+    msg = weekly_message("a", r, row, streams, history_days=45)
+    assert msg.splitlines() == want
+    assert "Heads up: you may be about $400 short" in msg and "on track" not in msg
+
+
+def test_short_history_never_says_on_track_for_the_next_7_days_either():
+    r, row, streams = _toy(opening=500.0, as_of="2026-08-24")   # high 14-day chance only
+    assert not row["alert"] and row["alert_14"]
+    for days in (1, 30, 59):
+        msg = weekly_message("a", r, row, streams, history_days=days, balance_today=500.0)
+        assert "on track" not in msg and "I can't yet say" in msg
+    msg = weekly_message("a", r, row, streams, history_days=1, balance_today=500.0)
+    assert "- I have 1 day of your history." in msg
+
+
+def test_60_days_or_more_is_unchanged():
+    for opening, as_of in ((3000.0, "2026-08-28"), (500.0, "2026-08-28"), (500.0, "2026-08-24")):
+        r, row, streams = _toy(opening=opening, as_of=as_of)
+        base = weekly_message("a", r, row, streams)
+        for days in (60, 61, 400):
+            assert weekly_message("a", r, row, streams, history_days=days, balance_today=1.0) == base
+
+
+def test_short_history_needs_the_balance_today():
+    r, row, streams = _toy(opening=3000.0, as_of="2026-08-28")
+    with pytest.raises(ValueError, match="balance_today"):
+        weekly_message("a", r, row, streams, history_days=10)

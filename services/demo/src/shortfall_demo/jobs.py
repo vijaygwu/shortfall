@@ -210,7 +210,10 @@ def refresh(engine: Engine) -> dict[str, Any] | None:
                                    seed=_customer_seed(cid), streams=st, pool_txns=txns,
                                    spread_scale=scale)
         row = make_alerts(result, threshold=THRESHOLD).loc[cid]
-        msg = weekly_message(cid, result, row, st)
+        # Days from the customer's first transaction to today, both included, as run.py
+        # counts them. Under 60 (DEMO_HISTORY_DAYS can be set that low) the message says so.
+        msg = weekly_message(cid, result, row, st, history_days=(as_of - tx["date"].min()).days + 1,
+                             balance_today=float(balances[cid].iloc[-1]))
         for d in result.dates:
             f_rows.append({"customer_id": cid, "as_of": today, "date": d.date(),
                            "p10": round(float(result.p10.loc[cid, d]), 2),

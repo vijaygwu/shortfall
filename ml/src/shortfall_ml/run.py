@@ -19,6 +19,7 @@ from .forecast import simulate_forecast
 from .forecast.reference import FORECAST_SEED, FORECAST_SIMS, reference_id, reference_pool, reference_scale
 from .income import income_profile
 from .messages import weekly_message
+from .messages.weekly import SHORT_HISTORY_DAYS
 from .recurring import detect_recurring
 from .risk import DEFAULT_THRESHOLD, alerts
 
@@ -51,7 +52,9 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
         "streams": streams[streams["account_id"] == acct],
         "income": income_profile(txns, streams, as_of, weeks=min(8, max(2, len(balances) // 7))).loc[acct],
         "result": result, "alert": table.loc[acct], "reference_id": reference_id(),
-        "message": weekly_message(acct, result, table.loc[acct], streams),
+        # History is counted from the first transaction's day to as_of, both included.
+        "message": weekly_message(acct, result, table.loc[acct], streams, history_days=len(balances),
+                                  balance_today=float(balances[acct].iloc[-1])),
     }
 
 
@@ -67,8 +70,8 @@ def render(f: dict) -> str:
     s = f["streams"]
     lines = [f"Participant {acct} - forecast as of {f['as_of'].date()} "
              f"({f['history_days']} days of history, balance ${f['balance_today']:,.2f})", ""]
-    if f["history_days"] < 60:
-        lines += ["WARNING: under 60 days of history; bills and pay may be missed.", ""]
+    if f["history_days"] < SHORT_HISTORY_DAYS:
+        lines += [f"WARNING: under {SHORT_HISTORY_DAYS} days of history; bills and pay may be missed.", ""]
     lines.append(f"Detected {len(s)} recurring items:")
     for row in s.sort_values(["kind", "typical_amount"]).itertuples():
         lines.append(f"  {row.kind:6s} {row.cadence:8s} {row.typical_amount:>10,.2f}  {row.merchant}  "
