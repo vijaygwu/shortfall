@@ -111,6 +111,66 @@ def test_a_low_point_rounded_twice_may_differ_by_one_cent():
     assert not pilot._money_ok("-$3,718", -3718.62, cents_only=True)
 
 
+def _until_case(until: str | None, warned: bool = True, pay_after: bool = True):
+    """A hand-made record and message: short on Sun Aug 2, pay on Fri Jul 31 (before it,
+    the pay quoted) and, if ``pay_after``, on Fri Aug 14 (after the 14 days, in the 35)."""
+    dates = pd.date_range("2026-07-30", periods=14)
+    p10 = [50.0, 50.0, 50.0, -200.0] + [-100.0] * 10
+    pays = [{"merchant": "payroll", "amount": 1000.0, "date": "2026-07-31"}]
+    if pay_after:
+        pays.append({"merchant": "payroll", "amount": 1000.0, "date": "2026-08-14"})
+    rec = {"participant_id": "acct_0001", "forecast_date": "2026-07-29", "history_days": 100,
+           "balance_today": 80.0,
+           "days": [{"date": str(d.date()), "p10": v, "p50": 100.0, "p90": 300.0} for d, v in zip(dates, p10)],
+           "chance_short_7": 0.5 if warned else 0.02, "chance_short_14": 0.6 if warned else 0.05,
+           "rule": {"threshold": 0.1, "on": "chance_short_7"}, "warned": warned,
+           "bills_quoted": [], "pay_quoted": pays[:1], "pay_window_days": 35, "pay_expected": pays}
+    chances = ("50%", "60%") if warned else ("2%", "5%")
+    lines = ["Your money forecast for Thu Jul 30 to Wed Aug 12:", "",
+             "- Likely lowest balance: $100; in a bad case: -$200 around Sun Aug 2.",
+             f"- Chance of going below $0 in the next 7 days: {chances[0]}.",
+             f"- Chance of going below $0 in the next 14 days: {chances[1]}.",
+             "- Next expected pay: about $1,000 from Payroll on Fri Jul 31.", ""]
+    if warned:
+        lines.append("Heads up: you may be up to $200 short if the next days go badly around Sun Aug 2. "
+                     f"Moving a bill or holding back spending{f' until {until}' if until else ''} would help.")
+    else:
+        lines.append("You look on track for the next two weeks.")
+    return "\n".join(lines), rec
+
+
+def test_an_until_date_is_checked_exactly_against_the_record():
+    """The first pay (Jul 31) falls before the short day, so before pay_expected the
+    check could only ask that "until" came after Aug 2. Now Aug 14 is the only right day."""
+    msg, rec = _until_case("Fri Aug 14")
+    c = pilot.check_message(msg, rec)
+    assert c["problems"] == [] and c["rule"] == []
+    assert (c["until_exact"], c["until_bad"], c["order_only"]) == (1, 0, 0)
+    for off in ("Sat Aug 15", "Thu Aug 13"):                     # one day late, one day early
+        msg, rec = _until_case(off)
+        c = pilot.check_message(msg, rec)
+        assert any(p.startswith(f"until {off}") for p in c["problems"]), c
+        assert c["until_bad"] == 1
+    msg, rec = _until_case(None)                                 # a pay comes after, but no "until"
+    assert pilot.check_message(msg, rec)["problems"]
+
+
+def test_a_message_with_no_until_is_unaffected():
+    msg, rec = _until_case(None, pay_after=False)                # a warning with no pay after the short day
+    c = pilot.check_message(msg, rec)
+    assert c["problems"] == [] and (c["until_exact"], c["until_bad"]) == (0, 0)
+    msg, rec = _until_case(None, warned=False)                   # no warning at all
+    c = pilot.check_message(msg, rec)
+    assert c["problems"] == [] and c["rule"] == [] and (c["until_exact"], c["until_bad"]) == (0, 0)
+
+
+def test_a_record_saved_before_pay_expected_is_still_read():
+    msg, rec = _until_case("Fri Aug 14")
+    old = {k: v for k, v in rec.items() if k not in ("pay_expected", "pay_window_days")}
+    c = pilot.check_message(msg, old)
+    assert c["problems"] == [] and (c["until_exact"], c["order_only"]) == (0, 1)
+
+
 def test_too_few_accounts_of_a_type_is_said_plainly():
     accounts = pd.DataFrame({"account_id": [f"acct_{i:04d}" for i in range(1, 15)],
                              "persona": ["gig"] * 8 + ["hourly"] * 6})

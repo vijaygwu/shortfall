@@ -61,7 +61,8 @@ def test_the_record_holds_the_forecast_numbers(saved):
     r, acct = f["result"], "p01"
     assert set(record) == {"participant_id", "forecast_date", "history_days", "balance_today", "days",
                            "chance_short_7", "chance_short_14", "rule", "warned", "bills_quoted",
-                           "pay_quoted", "n_paths", "commit", "dataset_id", "reference_id"}
+                           "pay_quoted", "pay_window_days", "pay_expected", "n_paths", "commit",
+                           "dataset_id", "reference_id"}
     assert record["participant_id"] == acct and record["forecast_date"] == as_of
     assert record["history_days"] == f["history_days"] > 60
     assert record["balance_today"] == pytest.approx(f["balance_today"], abs=0.005)
@@ -92,6 +93,22 @@ def test_the_bills_and_pay_in_the_record_are_the_ones_the_message_quotes(saved):
     assert len(record["pay_quoted"]) == 1
     p = record["pay_quoted"][0]
     assert f"about ${p['amount']:,.0f} from {p['merchant'].title()}" in message
+
+
+def test_the_record_holds_every_expected_pay_in_the_message_window(saved):
+    """The pay a warning's "until <day>" is picked from (ml-until-dates.md)."""
+    _, root, as_of = saved
+    record = json.loads((root / "p01" / "forecasts" / f"{as_of}.json").read_text())
+    f = run.forecast_participant(root / "p01", as_of)
+    start = f["result"].dates[0]
+    want = run.scheduled_flows(f["streams"], start, run.PAY_WINDOW_DAYS)
+    want = want[want["kind"] == "income"].sort_values("date")
+    assert record["pay_window_days"] == run.PAY_WINDOW_DAYS == 35
+    assert [p["date"] for p in record["pay_expected"]] == [str(d.date()) for d in want["date"]]
+    assert len(record["pay_expected"]) >= 2                        # this account's pay recurs in 35 days
+    assert record["pay_expected"][:1] == record["pay_quoted"]
+    last = start + pd.Timedelta(days=run.PAY_WINDOW_DAYS - 1)
+    assert all(str(start.date()) <= p["date"] <= str(last.date()) for p in record["pay_expected"])
 
 
 def test_the_saved_text_and_the_printout_start_with_the_dataset(saved, capsys):

@@ -77,22 +77,35 @@ def dataset_line(f: dict) -> str:
     return f"Dataset {f['dataset_id']}: synthetic data, not a real person's account."
 
 
-def quoted_flows(f: dict, min_bill: float = 50.0, pay_lookahead_days: int = 35) -> tuple[list, list]:
-    """The bills and the next pay the message quotes, chosen as ``weekly_message`` does."""
+# The days from the forecast's first day in which ``weekly_message`` looks for pay (its default).
+PAY_WINDOW_DAYS = 35
+
+
+def quoted_flows(f: dict, min_bill: float = 50.0,
+                 pay_lookahead_days: int = PAY_WINDOW_DAYS) -> tuple[list, list, list]:
+    """The bills and the next pay the message quotes, chosen as ``weekly_message`` does,
+    and every expected pay in the message's pay window, by date. A warning's "until <day>"
+    is the first of these after the short day, so the record pins that day down."""
     dates = f["result"].dates   # f["streams"] holds this account's streams only
     upcoming = scheduled_flows(f["streams"], dates[0], len(dates))
     bills = upcoming[(upcoming["kind"] == "bill") & (upcoming["amount"] <= -min_bill)].sort_values("date")
     later = scheduled_flows(f["streams"], dates[0], pay_lookahead_days)
-    pay = later[later["kind"] == "income"].sort_values("date").head(1)
+    pay = later[later["kind"] == "income"].sort_values("date")
     row = lambda r: {"merchant": r.merchant, "amount": round(float(r.amount), 2),  # noqa: E731
                      "date": str(pd.Timestamp(r.date).date())}
-    return [row(r) for r in bills.itertuples()], [row(r) for r in pay.itertuples()]
+    every = [row(r) for r in pay.itertuples()]
+    return [row(r) for r in bills.itertuples()], every[:1], every
 
 
 def forecast_record(f: dict) -> dict:
-    """What ``<date>.json`` holds: the numbers behind the saved message (Stage A, section 6)."""
+    """What ``<date>.json`` holds: the numbers behind the saved message (Stage A, section 6).
+
+    ``pay_expected`` (every expected pay in the ``pay_window_days`` from the first day,
+    by date; ``pay_quoted`` is its first entry) was added after step 10
+    (docs/plans/ml-until-dates.md). The record has no version field; keys are only ever
+    added, so a reader of an older record treats a missing ``pay_expected`` as unknown."""
     acct, r, a = f["account_id"], f["result"], f["alert"]
-    bills, pay = quoted_flows(f)
+    bills, pay, pay_expected = quoted_flows(f)
     return {
         "participant_id": acct,
         "forecast_date": str(f["as_of"].date()),
@@ -107,6 +120,8 @@ def forecast_record(f: dict) -> dict:
         "warned": bool(a["alert"]),
         "bills_quoted": bills,
         "pay_quoted": pay,
+        "pay_window_days": PAY_WINDOW_DAYS,
+        "pay_expected": pay_expected,
         "n_paths": int(f["n_paths"]),
         "commit": code_commit(),
         "dataset_id": f["dataset_id"],
