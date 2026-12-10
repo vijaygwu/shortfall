@@ -112,6 +112,10 @@ def scheduled_flows(streams: pd.DataFrame, start: pd.Timestamp, horizon_days: in
 
     A payment that was due before ``start`` but is at most one tolerance late is assumed
     to still be coming, and lands on ``start``. Older misses are treated as skipped.
+
+    A pay stream (kind ``income``) overdue by more than one period plus its tolerance has
+    stopped: two paydays in a row have passed without it, as after a job loss. It is not
+    scheduled at all (Stage A, step 8). Bills keep their schedule however late.
     Returns columns: account_id, date, amount, merchant, kind.
     """
     start = pd.Timestamp(start)
@@ -121,6 +125,8 @@ def scheduled_flows(streams: pd.DataFrame, start: pd.Timestamp, horizon_days: in
     for s in streams.itertuples(index=False):
         dom = getattr(s, "_dom", None) or pd.Timestamp(s.last_date).day
         due = pd.Timestamp(s.next_date)
+        if s.kind == "income" and (start - due).days > s.period_days + tol[s.cadence]:
+            continue  # lost pay
         while due < start:
             if (start - due).days <= tol[s.cadence]:
                 due = start
