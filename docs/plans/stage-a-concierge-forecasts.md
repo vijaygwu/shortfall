@@ -916,7 +916,8 @@ and the first two parts of 11.
 - [x] **6.** **Decided 2026-12-10:** the wording as proposed, and 60 days as the line. The wording under 60 days of history (section 4), and 60 days as the line. Due
   2026-12-11, before step 7 opens its pull request.
 - [x] **7.** **Decided 2026-12-10:** as proposed. T4b (freelance mean error on the standard set) is re-measured before rehearsal 1: it has not been since steps 9a and 8. The range band 0.75–0.85 for T3 and T4, and a freelance guard (no higher than
-  $814) in place of a dollar cut. Due 2026-12-10.
+  $814) in place of a dollar cut. Due 2026-12-10. **Re-measured 2026-12-10** on main after steps 9a and 8: freelance mean error on the
+  standard set is $801, under the $814 guard, so T4b passes.
 - [x] **8.** **Decided 2026-12-10:** as proposed. Read the pack on 2026-12-18: 28 participants, about 75 minutes (proposed;
   cross-ml-platform.md, decision 6, covers the 28 statements). Due 2026-12-17.
 - [ ] **9.** Confirm about 9.25 hours between 2026-12-09 and 2026-12-22 for this plan's 15
