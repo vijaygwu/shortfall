@@ -411,9 +411,12 @@ _BILL = re.compile(r"(?:^|, )(.+?) (-?\$[\d,]+) \((\w{3} \w{3} \d{1,2})\)")
 def check_message(msg: str, rec: dict) -> dict:
     """Every figure in one message against its record. Returns counts and problems.
 
-    ``figures`` counts the figures checked; ``order_only`` counts "until" dates the record
-    cannot pin down (the record keeps the first pay only; the date is then checked to
-    fall after the first short day); ``problems`` lists every line or figure that does
+    ``figures`` counts the figures checked. A warning's "until <day>" must be exactly the
+    first of the record's ``pay_expected`` after the short day the message names, and a
+    warning without one must have no such pay; ``until_exact`` counts the "until" dates so
+    checked. ``order_only`` counts "until" dates an older record, saved without
+    ``pay_expected``, cannot pin down (it keeps the first pay only; the date is then
+    checked to fall after the first short day). ``problems`` lists every line or figure that does
     not match, and every line the template does not make; ``rule`` lists a "Heads up"
     that does not follow the rule; ``track`` an "on track" under 60 days of history.
     """
@@ -435,7 +438,11 @@ def check_message(msg: str, rec: dict) -> dict:
     warn = rec["warned"]
     seen = set()
     problems, rule, track = [], [], []
-    figures = order_only = 0
+    figures = order_only = until_exact = until_bad = 0
+    # Every expected pay in the message's window; records saved before it was added lack it.
+    expected = rec.get("pay_expected")
+    if expected is not None and rec["pay_quoted"] != expected[:1]:
+        problems.append(f"pay_quoted {rec['pay_quoted']} is not the first of pay_expected")
 
     def want(cond, what):
         nonlocal figures
@@ -491,9 +498,23 @@ def check_message(msg: str, rec: dict) -> dict:
                 bad, day, until = m.group(1), m.group(2), m.group(3)
             want(_money_ok(bad, -low10, cents_only=True), f"bad case {bad}, record {-low10}")
             want(first_short is not None and day in short_days, f"short day {day}, record {first_short}")
-            if until is not None:
+            short_date = next((d["date"] for d in days if _day_text(d["date"]) == day), None)
+            if expected is not None and short_date is not None:
+                # The message's "until" is the first expected pay after the day it names as
+                # short (weekly_message), and none when no pay in the window comes after it.
+                after = sorted(p["date"] for p in expected if p["date"] > short_date)
+                should = _day_text(after[0]) if after else None
+                if until is not None:
+                    until_exact += 1
+                if until is not None or should is not None:
+                    until_bad += until != should
+                    want(until == should, f"until {until}, record's first pay after {short_date}: "
+                                          f"{after[0] if after else 'none'}")
+            elif until is not None:
                 pay = rec["pay_quoted"]
                 if pay and first_short is not None and pay[0]["date"] > first_short:
+                    until_exact += 1
+                    until_bad += until != _day_text(pay[0]["date"])
                     want(until == _day_text(pay[0]["date"]), f"until {until}, record pay {pay[0]['date']}")
                 else:
                     order_only += 1
@@ -517,7 +538,8 @@ def check_message(msg: str, rec: dict) -> dict:
     quiet_short = short and not warn
     if quiet_short != ("balance" in seen) or quiet_short == ("low" in seen):
         problems.append("the balance and low-point lines do not follow the history and the rule")
-    return {"figures": figures, "order_only": order_only, "problems": problems, "rule": rule, "track": track}
+    return {"figures": figures, "order_only": order_only, "until_exact": until_exact, "until_bad": until_bad,
+            "problems": problems, "rule": rule, "track": track}
 
 
 def check_text(text: str, rec: dict) -> list[str]:
@@ -640,7 +662,7 @@ def run_checks(saved: list[dict], weeks: pd.DataFrame, trips: dict, batch: pd.Da
                      "every participant"))
 
     # T5e.
-    figs = order_only = fig_bad = 0
+    figs = order_only = until_exact = until_bad = fig_bad = 0
     heads_ok = track_ok = named_ok = 0
     for s in saved:
         rec, text = s["record"], s["text"]
@@ -651,6 +673,8 @@ def run_checks(saved: list[dict], weeks: pd.DataFrame, trips: dict, batch: pd.Da
         c = check_message(msg, rec)
         figs += c["figures"]
         order_only += c["order_only"]
+        until_exact += c["until_exact"]
+        until_bad += c["until_bad"]
         tp = check_text(text, rec)
         if c["problems"] or tp:
             fig_bad += 1
@@ -668,7 +692,8 @@ def run_checks(saved: list[dict], weeks: pd.DataFrame, trips: dict, batch: pd.Da
     n = len(saved)
     rows.append(_row("T5e", "Every figure in a saved message (and the printout above it) matches its record",
                      n - fig_bad, n, "every saved forecast",
-                     f"{figs:,} figures checked; {order_only} 'until' dates checked for order only"))
+                     f"{figs:,} figures checked; {until_exact:,} 'until' dates checked exactly "
+                     f"({until_bad} wrong), {order_only} for order only"))
     rows.append(_row("T5e", "'Heads up' appears exactly when the rule fires", heads_ok, n, "every saved forecast"))
     rows.append(_row("T5e", "No 'on track' under 60 days of history", track_ok, n, "every saved forecast",
                      f"{sum(s['record']['history_days'] < SHORT_HISTORY_DAYS for s in saved)} forecasts under 60 days"))

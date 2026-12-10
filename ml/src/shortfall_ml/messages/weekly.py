@@ -14,6 +14,9 @@ from ..recurring import scheduled_flows
 # Under this many days of history the message says how much it has and never says "on
 # track" (Stage A, decision 6). It is also the backtest's own minimum (min_history_days).
 SHORT_HISTORY_DAYS = 60
+# The days from the forecast's first day in which the message looks for pay; the forecast
+# record (run.py) stores every expected pay in the same window.
+PAY_WINDOW_DAYS = 35
 
 
 def _money(x: float) -> str:
@@ -41,7 +44,7 @@ def _bills_and_pay(bills: pd.DataFrame, pay: pd.DataFrame) -> list[str]:
 
 
 def weekly_message(account_id: str, result: ForecastResult, alert_row: pd.Series,
-                   streams: pd.DataFrame, min_bill: float = 50.0, pay_lookahead_days: int = 35,
+                   streams: pd.DataFrame, min_bill: float = 50.0, pay_lookahead_days: int = PAY_WINDOW_DAYS,
                    history_days: int | None = None, balance_today: float | None = None) -> str:
     """Build the message for one account from its forecast, alert row and detected streams.
 
