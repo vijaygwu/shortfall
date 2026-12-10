@@ -31,7 +31,7 @@ from .forecast import simulate_forecast
 from .forecast.reference import FORECAST_SEED, FORECAST_SIMS, reference_id, reference_pool, reference_scale
 from .income import income_profile
 from .messages import weekly_message
-from .messages.weekly import SHORT_HISTORY_DAYS
+from .messages.weekly import PAY_WINDOW_DAYS, SHORT_HISTORY_DAYS
 from .recurring import detect_recurring, scheduled_flows
 from .risk import DEFAULT_THRESHOLD, alerts
 
@@ -75,10 +75,6 @@ def forecast_participant(folder: str | Path, as_of: str | None = None, threshold
 def dataset_line(f: dict) -> str:
     """The first line of every printed and saved forecast: the label travels with the text."""
     return f"Dataset {f['dataset_id']}: synthetic data, not a real person's account."
-
-
-# The days from the forecast's first day in which ``weekly_message`` looks for pay (its default).
-PAY_WINDOW_DAYS = 35
 
 
 def quoted_flows(f: dict, min_bill: float = 50.0,
