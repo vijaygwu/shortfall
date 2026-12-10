@@ -94,7 +94,7 @@ def test_reliability_bins():
 @pytest.fixture(scope="module")
 def tiny_report(tmp_path_factory):
     out = tmp_path_factory.mktemp("gate") / "report.md"
-    base = ["--seed", "11", "--seed", "12", "--n-accounts", "12", "--n-sims", "30", "--threshold", "0.1",
+    base = ["--seed", "11", "--seed", "12", "--n-accounts", "12", "--n-sims", "30", "--threshold", "0.1", "--jobs", "4",
             "--out", str(out)]
     return S.main(base), S.main([*base, "--held-out"]), out
 
@@ -114,7 +114,7 @@ def test_report_labels_and_held_out_rule(tiny_report):
 
 def test_seed_results_do_not_depend_on_jobs_or_chunks():
     cfg = S.SynthConfig.from_yaml("ml/configs/synth_hard.yaml")
-    cfg = S.replace(cfg, n_accounts=6)
+    cfg = S.replace(cfg, n_accounts=6, days=110)   # 6 forecast dates: enough to split three ways
     a = S.score_seeds(cfg, [11, 12], n_sims=20, jobs=1)
     b = S.score_seeds(cfg, [11, 12], n_sims=20, jobs=2, chunk=4)
     pd.testing.assert_frame_equal(a.bt, b.bt)
