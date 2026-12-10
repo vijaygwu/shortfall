@@ -95,8 +95,6 @@ def test_backtest_can_pool_over_a_reference_population():
     assert not np.allclose(a["prob_short_14"], b["prob_short_14"])
 
 
-def test_run_builds_the_reference_population_once_per_date():
+def test_run_builds_the_reference_population_once():
     from shortfall_ml.forecast.reference import reference_population
-    d = pd.Timestamp("2026-09-30")
-    s = pd.Timestamp("2026-07-01")
-    assert reference_population(s, d, n_accounts=30) is reference_population(s, d, n_accounts=30)
+    assert reference_population() is reference_population()

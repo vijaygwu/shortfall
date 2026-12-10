@@ -95,7 +95,7 @@ def test_reliability_bins():
 def tiny_report(tmp_path_factory):
     out = tmp_path_factory.mktemp("gate") / "report.md"
     base = ["--seed", "11", "--seed", "12", "--n-accounts", "12", "--n-sims", "30", "--threshold", "0.1",
-            "--reference", "scored", "--out", str(out)]
+            "--out", str(out)]
     return S.main(base), S.main([*base, "--held-out"]), out
 
 
@@ -112,10 +112,14 @@ def test_report_labels_and_held_out_rule(tiny_report):
     assert out.read_text() == held
 
 
-def test_seed_results_do_not_depend_on_jobs():
+def test_seed_results_do_not_depend_on_jobs_or_chunks():
     cfg = S.SynthConfig.from_yaml("ml/configs/synth_hard.yaml")
     cfg = S.replace(cfg, n_accounts=6)
-    a = S.score_seeds(cfg, [11, 12], n_sims=20, reference=False, jobs=1)
-    b = S.score_seeds(cfg, [11, 12], n_sims=20, reference=False, jobs=2)
+    a = S.score_seeds(cfg, [11, 12], n_sims=20, jobs=1)
+    b = S.score_seeds(cfg, [11, 12], n_sims=20, jobs=2, chunk=4)
     pd.testing.assert_frame_equal(a.bt, b.bt)
     assert a.dataset_ids == b.dataset_ids and len(set(a.bt["seed"])) == 2
+    # One seed, its forecast dates split across processes: the same rows.
+    c = S.score_seeds(cfg, [11], n_sims=20, jobs=3, chunk=4)
+    pd.testing.assert_frame_equal(c.bt, a.bt[a.bt["seed"] == 11].reset_index(drop=True))
+    pd.testing.assert_frame_equal(c.windows, a.windows[a.windows["key"].str.startswith("11/")].reset_index(drop=True))

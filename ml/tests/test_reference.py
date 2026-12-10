@@ -1,4 +1,4 @@
-"""The shared reference population: reserved seed, cached, and equivalent when precomputed."""
+"""The one reference population: its config, reserved seed, dates, and per-date caches."""
 from pathlib import Path
 
 import numpy as np
@@ -14,66 +14,91 @@ from shortfall_ml.forecast.simulate import pool_stats
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 AS_OF = pd.Timestamp("2026-08-31")
-START = pd.Timestamp("2026-03-04")  # 180 days before AS_OF
 
 
-@pytest.mark.parametrize("cfg", sorted(CONFIGS.glob("*.yaml")), ids=lambda p: p.name)
+@pytest.mark.parametrize("cfg", sorted(c for c in CONFIGS.glob("*.yaml") if c.name != "synth_reference.yaml"),
+                         ids=lambda p: p.name)
 def test_no_scored_config_uses_the_reference_seed(cfg):
     assert yaml.safe_load(cfg.read_text()).get("seed") != ref.REFERENCE_SEED
 
 
-def test_reference_uses_the_standard_income_mix_and_spending():
+def test_reference_config_is_the_standard_mix_on_the_scored_dates():
     std = yaml.safe_load((CONFIGS / "synth.yaml").read_text())
-    base = ref._base_config()
-    assert (base.spend_ratio_low, base.spend_ratio_high) == (std["spend_ratio_low"], std["spend_ratio_high"])
-    assert dict(base.persona_mix) == std["persona_mix"]
+    hard = yaml.safe_load((CONFIGS / "synth_hard.yaml").read_text())
+    cfg = ref.reference_config()
+    assert cfg.seed == ref.REFERENCE_SEED and not cfg.scenarios
+    assert (cfg.spend_ratio_low, cfg.spend_ratio_high) == (std["spend_ratio_low"], std["spend_ratio_high"])
+    assert dict(cfg.persona_mix) == std["persona_mix"]
+    assert (cfg.start_date, cfg.days) == (hard["start_date"], hard["days"])
+    # The written-out fallback (installed without the repo's configs) is the same population.
+    from shortfall_ml.data.synth import SynthConfig
+    fallback = SynthConfig(seed=4242, n_accounts=300, start_date="2026-06-01", days=180,
+                           spend_ratio_low=0.75, spend_ratio_high=1.02)
+    assert fallback == cfg
 
 
-def test_reference_population_covers_the_set_dates_and_is_cached():
-    tx, bal = ref.reference_population(START, AS_OF, n_accounts=20)
-    assert bal.index[0] == START and bal.index[-1] == AS_OF
-    assert tx["date"].min() >= START and tx["date"].max() <= AS_OF
-    assert tx["account_id"].nunique() == 20
-    assert ref.reference_population(START, AS_OF, n_accounts=20)[0] is tx
+def test_reference_population_is_built_once_and_covers_its_dates():
+    tx, bal = ref.reference_population()
+    start, end = ref.reference_dates()
+    assert bal.index[0] == start and bal.index[-1] == end
+    assert tx["account_id"].nunique() == ref.reference_config().n_accounts
+    assert ref.reference_population()[0] is tx
+    assert ref.reference_id().endswith("-s4242")
 
 
-def test_without_a_start_the_window_is_the_default_length():
-    start, end = ref.window(None, AS_OF)
-    assert end == AS_OF and (end - start).days + 1 == ref.REFERENCE_DAYS
-    with pytest.raises(ValueError):
-        ref.window(AS_OF, START)
+def test_dates_outside_the_reference_are_refused():
+    start, end = ref.reference_dates()
+    with pytest.raises(ValueError, match="covers"):
+        ref.reference_pool(end + pd.Timedelta(days=1))
+    with pytest.raises(ValueError, match="covers"):
+        ref.reference_scale(start - pd.Timedelta(days=1))
 
 
-def test_run_uses_the_participant_dates(monkeypatch, tmp_path, small_tables):
+def test_pool_and_calibration_are_cached_per_date():
+    assert ref.reference_pool(AS_OF) is ref.reference_pool(AS_OF.strftime("%Y-%m-%d"))
+    s = ref.reference_scale(AS_OF)
+    assert s is ref.reference_scale(AS_OF + pd.Timedelta(hours=5))
+    d, pool, scale = ref.reference_for(AS_OF)
+    assert pool is ref.reference_pool(AS_OF) and scale is s
+
+
+def test_cached_pools_give_the_same_calibration():
+    from shortfall_ml.forecast.simulate import fit_range_scale
+    tx, bal = ref.reference_population()
+    own = fit_range_scale(tx, bal, AS_OF, seed=ref.CALIBRATION_SEED, n_sims=ref.CALIBRATION_SIMS)
+    np.testing.assert_array_equal(own, ref.reference_scale(AS_OF))
+
+
+def test_run_uses_the_reference_at_the_forecast_date(monkeypatch, tmp_path, small_tables):
     from shortfall_ml import run
     tx = small_tables["transactions"]
     one = tx["account_id"].iloc[0]
     tx[tx["account_id"] == one].to_csv(tmp_path / "transactions.csv", index=False)
     small_tables["accounts"].query("account_id == @one").to_csv(tmp_path / "accounts.csv", index=False)
     seen = []
-    real_pool, real_scale = ref.reference_pool, ref.reference_scale
-    monkeypatch.setattr(run, "reference_pool", lambda s, e, a: seen.append((s, e, a)) or real_pool(s, e, a))
-    monkeypatch.setattr(run, "reference_scale", lambda s, e, a: real_scale(s, e, a))
+    real_pool = ref.reference_pool
+    monkeypatch.setattr(run, "reference_pool", lambda a: seen.append(a) or real_pool(a))
     mine = tx[tx["account_id"] == one]["date"]
     as_of = pd.Timestamp(mine.max()) - pd.Timedelta(days=20)
-    run.forecast_participant(tmp_path, as_of=str(as_of.date()), n_sims=100)
-    assert seen == [(pd.Timestamp(mine.min()), pd.Timestamp(mine.max()), as_of)]
+    f = run.forecast_participant(tmp_path, as_of=str(as_of.date()), n_sims=100)
+    assert seen == [as_of]
+    assert f["reference_id"] == ref.reference_id() and ref.reference_id() in run.render(f)
 
 
 def test_precomputed_pool_gives_the_same_forecast(small_tables):
     tx = add_merchant(validate_transactions(small_tables["transactions"]))
     bal = daily_balances(tx, validate_accounts(small_tables["accounts"]))
     one = tx["account_id"].iloc[0]
-    rtx, _ = ref.reference_population(START, AS_OF, n_accounts=40)
+    rtx, _ = ref.reference_population()
     a = simulate_forecast(tx[tx["account_id"] == one], bal[[one]], AS_OF, n_sims=200, seed=3, pool_txns=rtx)
     b = simulate_forecast(tx[tx["account_id"] == one], bal[[one]], AS_OF, n_sims=200, seed=3,
-                          pool=pool_stats(rtx, AS_OF))
+                          pool=ref.reference_pool(AS_OF))
     pd.testing.assert_frame_equal(a.p10, b.p10)
     pd.testing.assert_series_equal(a.prob_short_14, b.prob_short_14)
 
 
 def test_pool_stats_never_look_past_the_date():
-    rtx, _ = ref.reference_population(START, AS_OF + pd.Timedelta(days=30), n_accounts=40)
+    rtx, _ = ref.reference_population()
     later = rtx.copy()
     future = later["date"] > AS_OF
     later.loc[future, "amount"] = later.loc[future, "amount"] * 5 - 900

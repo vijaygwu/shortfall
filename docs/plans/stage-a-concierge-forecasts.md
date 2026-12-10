@@ -594,6 +594,10 @@ simulation only, 500 paths.
       accounts drawn again over a shifted window: the same income types, and total income
       that correlates 0.99. On the standard set, `run.py` calibrates on near-copies of the
       accounts it forecasts.
+    - Step 9a. **Fixed 2026-12-09** (`ml-one-pool.md`): one population,
+      `ml/configs/synth_reference.yaml`, on both roads, with its dates fixed in the config
+      (2026-06-01 for 180 days); a saved `run.py` forecast equals the batch row for 60
+      accounts on 3 dates.
 13. **Three scratch tries did not lift freelance coverage** (step 9b). A calibration of its
     own for accounts with no detected pay stream gave 0.760. That flag marks 84–91% of
     freelance forecasts and at most 13% of any other type's. A look-back of 112 days with a
@@ -902,6 +906,11 @@ and the first two parts of 11.
     **(b) decided 2026-12-09:** the set's own dates, and built (PR #6, PR #7).
     `reference_population(start, end)` in `forecast/reference.py`; `run.py` passes the
     participant's first and last transaction dates.
+    **Changed by step 9a (proposed, for your review):** the dates are fixed in
+    `synth_reference.yaml`, 2026-06-01 for 180 days, the dates of every set made from the
+    hard and gate configs. A participant's own first and last dates gave a late opener a
+    different pool than the batch, so the two roads could not agree. `run.py` now refuses
+    a date outside those 180 days (`ml-one-pool.md`).
 - [ ] **5.** Gate set: 12,000 accounts, and you pick the seed on 2026-12-21, after the tag
   (cross-ml-platform.md, decisions 2 and 4). Due 2026-12-10.
 - [ ] **6.** The wording under 60 days of history (section 4), and 60 days as the line. Due
