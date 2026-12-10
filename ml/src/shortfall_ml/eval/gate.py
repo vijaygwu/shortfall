@@ -37,17 +37,17 @@ Outputs go to ``--out`` (a new temporary folder by default), never under the rep
 ``gate.md`` (the table), ``gate.json``, ``report.md`` (the full gate report, every
 group) and ``pilot/<dataset id>/`` (the replay's files and its reading pack).
 
-**Where to run it: the Docker ``test`` image**, built from ``requirements/dev.lock``
-(FR-A3), so the numbers are stated in one environment. From the repo root, with a new,
-empty folder outside the repo for the outputs::
+**Where to run it: the laptop**, in ``ml/.venv`` installed from ``requirements/dev.lock``
+(FR-A3), as the rehearsals did. From the repo root, with a new, empty folder outside the
+repo for the outputs::
 
     mkdir -p ~/shortfall-gate/seed-N
-    docker compose build test
-    GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
+    PYTHONPATH=ml/src ml/.venv/bin/python -m shortfall_ml.eval.gate --seed N --jobs 8 --out ~/shortfall-gate/seed-N
 
-The ``gate`` service mounts ``GATE_OUT`` at ``/out`` and passes ``--out /out``. The
-laptop venv installs the same versions, but its numpy uses a different BLAS, so an ETS
-figure can differ in the last digit there (docs/plans/infra-lock-file.md).
+A run peaks at about 28 GB across 8 jobs. The ``gate`` compose service runs the same
+command in the Docker ``test`` image (``GATE_OUT`` mounted at ``/out``), but only after
+Docker's memory is raised to 32 GB or more. Its numpy uses a different BLAS, so an ETS
+figure can differ in the last digit between the two (docs/plans/infra-lock-file.md).
 
 Synthetic data only (docs/decisions/0003-synthetic-users-only.md).
 """

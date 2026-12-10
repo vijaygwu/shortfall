@@ -45,11 +45,12 @@ synthetic.
    - `runtime.lock` is a subset of `dev.lock` at the same versions;
    - the environment running the tests has exactly the `dev.lock` versions (markers
      applied). This is what catches a laptop venv not updated after the lock moved.
-6. **The gate's recommended path is the `test` container.** A `gate` service in
-   `docker-compose.yml` runs `python -m shortfall_ml.eval.gate --out /out` in the `test`
+6. **A `gate` service for the `test` container.** It runs `python -m shortfall_ml.eval.gate --out /out` in the `test`
    image with no network, `/out` mounted from `GATE_OUT`, a folder outside the repo. The
    command is in `ml-gate.md` ("Where the gate runs") and the `eval/gate.py` docstring. The
-   gate's logic is unchanged.
+   gate's logic is unchanged. The gate itself still runs on the laptop: it peaks at about
+   28 GB across 8 jobs, and Docker's VM here has 8 GB, so the service needs Docker's memory
+   raised to 32 GB or more first.
 7. **README** setup installs the venv from the lock.
 
 ## How to regenerate
@@ -99,8 +100,7 @@ Apple's Accelerate, the Linux wheel OpenBLAS (`numpy.show_config()`). ETS's fitt
 parameters move in the last digits with it. The same cause explains the $957 (laptop)
 against $959 (container) freelance ETS figure on seed 42 that `test_gate.py` leaves
 out of its pin. The two environments still disagree there, so **the ETS column stays out
-of the pin**, and the gate is stated from the `test` container, the one environment
-(above). The bar holds in both:
+of the pin**, and the gate is stated from the laptop, where the rehearsals ran. The bar holds in both:
 
 | Test | Baseline | Laptop, locked | Docker, locked |
 |---|---|---|---|
@@ -117,8 +117,8 @@ locally and 274 passed in the `test` container. The runtime image builds from
 ## Notes
 
 - **The Docker Table A run took 53 minutes** against 78 seconds on the laptop, while
-  another container was using the same 8 GB Docker VM. It is worth timing a gate run in
-  the container alone before the gate date.
+  another container was using the same 8 GB Docker VM. The VM's 8 GB is also why the gate
+  stays on the laptop (it peaks at about 28 GB).
 - **Still open in FR-A3:** an npm lock file for `.railway`, actions pinned by commit,
   base images pinned by digest, and update pull requests. The base image
   `python:3.12-slim` also supplies pip and Python itself, so a new 3.12 patch can still
