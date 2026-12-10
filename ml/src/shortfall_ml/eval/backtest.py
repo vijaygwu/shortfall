@@ -53,7 +53,8 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
                  sim_options: dict | None = None, calibrate_range: bool = True,
                  target_coverage: float = 0.80,
                  reference: tuple[pd.DataFrame, pd.DataFrame] | str | None = None,
-                 part: tuple[int, int] | None = None, chunk: int | None = None) -> pd.DataFrame:
+                 part: tuple[int, int] | None = None, chunk: int | None = None,
+                 results: list[ForecastResult] | None = None) -> pd.DataFrame:
     """Run every method at every forecast date; one row per (method, date, account).
 
     ``history_days`` limits the data each forecast may use to the most recent N days.
@@ -75,6 +76,10 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
 
     Forecasts dated before an account's first transaction are left out: the account is
     not open yet, and its flat zero balance would score as a perfect forecast.
+
+    ``results``, when given a list, receives each date's simulation forecast (its daily
+    P10, P50 and P90 for every account), so the pilot replay (``eval.pilot``) can compare
+    them with saved records. It changes no number.
     """
     rows = []
     past_sims: list[ForecastResult] = []
@@ -117,6 +122,8 @@ def run_backtest(txns: pd.DataFrame, balances: pd.DataFrame, net: pd.DataFrame,
                     past_sims.append(unscaled(r, scale))
             else:
                 raise ValueError(f"unknown method {m}")
+            if m == "simulation" and results is not None:
+                results.append(r)
             rows.append(_rows(r, balances))
         if progress:
             progress(f"{as_of.date()} done ({i + 1})")
