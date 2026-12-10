@@ -69,12 +69,14 @@ Two limits of T5e:
   and by Python, and the seed-11 rehearsal found one a cent apart; the check now accepts
   one cent either way.) Two days can tie for
   the low point at the cent; then either day is accepted.
-- **The "until" day.** The "until <day>" in a warning is the first pay after the short
-  day. The record keeps only the first pay. When that pay falls before the short day,
-  the record cannot pin the date down, and the check only confirms that it comes after
-  the short day. This happened for 569 dates at real size. Adding every pay within 35
-  days to the record would close the gap, but that is a record change for step 11 or
-  later.
+- **The "until" day.** (Closed by `ml-until-dates.md`.) The "until <day>" in a warning is
+  the first pay after the short day. When this step was written, the record kept only
+  the first pay. When that pay fell before the short day, the record could not pin the
+  date down, and the check only confirmed that it came after the short day. This
+  happened for 569 dates at real size. The record now keeps every expected pay in the
+  35-day pay window (`pay_expected`). Each "until" date is checked exactly against it,
+  and so is a warning with no "until". At real size on seed 1207, 1,499 dates were
+  checked exactly and 0 were wrong.
 
 ## Measured at real size
 
