@@ -42,3 +42,21 @@ Each step is one branch, committed locally with its tests and its plan doc in
 
 "Push each branch and open its PR once its tests pass locally; no merges." Without it,
 the branches stay local and you get the list in the morning.
+
+## Outcome (2026-12-10 morning)
+
+You gave the OK to push and open PRs (no merges). Each branch's ML tests also ran in
+the repo's Docker `test` container before it was pushed. CI passed on every PR.
+
+| # | Step | PR | Result | Needs you |
+|---|---|---|---|---|
+| 1 | Step 2: export writers | #15, on `main` | 420 of 420 files (60 accounts × 7 layouts) round-trip to the cent; partial files carry the true balance | Review, merge |
+| 2 | Step 6: payment-app layout | #16, on #15 | One message in all 7 layouts (3 accounts; `L6` differed for all 3 before). The late-posting refresh fix is pinned by a test | Review; merge after #15 |
+| 3 | Step 8: lost-pay rule | #17, on #14 | Job-loss mean error $677 → $520 (ETS $631): T2 passes 13 of 13 for the first time. T1 13 of 13, T3 0.821, T4a 0.773 | "Accepted on Table A"; merge after #14 |
+| 4 | Faster tests | #18, on #14 | Local suite 133 s → 66 s. CI unchanged (14m32s): not a fix for CI | Review, or close |
+
+Not done, as planned: no merges, no Table B, no Railway, and steps 3, 4, 7 and 10 not
+started (they wait on decisions 3, 6 and 12). PR #14 (step 9a) still needs your
+acceptance and the decision 4(b) answer.
+
+Merge order: #14 → #17 and #18 (retarget each to `main`); #15 → #16 (retarget to `main`).
