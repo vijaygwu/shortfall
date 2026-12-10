@@ -243,7 +243,7 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None,
                           key=lambda s: (s["next_date"] or dt.date.max, s["merchant"]))
         return render(
             request, "customer.html", clock=clock, customer=cust, alert=alert, odds=odds,
-            warn=bool(alert and (alert["alert"] or alert["alert_14"])),
+            warn=bool(alert and alert["alert"]),  # the 7-day chance only (decision 3b)
             chart=Markup(forecast_svg(history, forecast, today)),  # noqa: S704 - escaped in forecast_svg
             chart_text=chart_summary(history, forecast, today),
             income=[s for s in upcoming if s["kind"] == "income"],

@@ -235,7 +235,7 @@ def refresh(engine: Engine) -> dict[str, Any] | None:
         _insert(c, alerts, a_rows)
         _insert(c, recurring, r_rows)
     secs = time.perf_counter() - t0
-    n_alerts = sum(r["alert"] or r["alert_14"] for r in a_rows)
+    n_alerts = sum(r["alert"] for r in a_rows)  # 7-day chance only (decision 3b)
     _log(f"refresh: {len(a_rows)} customers as of {today}, {n_alerts} alerts, "
          f"{len(r_rows)} recurring streams ({secs:.1f}s)")
     return {"as_of": today, "customers": len(a_rows), "alerts": n_alerts, "seconds": secs}

@@ -705,7 +705,7 @@ You review every pull request (`.github/CODEOWNERS` names one owner).
 | 1a | **Gate report and its script.** `eval/scenarios.py` gets the flags, rows and counts listed below. `ml/scripts/acceptance_table.py` runs it on the eight development seeds, by the recipe in 7.3. Done when the script reproduces Table A and control coverage by income type (7.3) from `db47bf4`'s forecast code: counts equal, rates to the printed digit | agent | M | — |
 | 1b | **Dataset id.** In `data/synth.py`: a version string and a `manifest.json` writer (ML-A1); a CI test that compares a checksum of 30 generated accounts with a committed value (ML-S13); the two lender names in the car-loan bill, and the five strings in cross-compliance.md's CO-A6 finding 1, replaced with invented ones. Done when Table A is unchanged after the rename. Notes below | agent | S | 1a |
 | 2 | **Export writers** (ML-S2). **Built 2026-12-10** (`ml-exporters.md`): 420 of 420 files round-trip to the cent. `data/exporters.py`: one writer per layout the importer reads, `L1`–`L7`, full and partial files. No bank name in a header, file name, test or record; the account-number column that one layout has is written empty. Test: 60 generated accounts × 7 layouts come back equal to the cent. Files go to a temp folder | agent | M | — |
-| 3 | **The report and the message follow the one rule.** `eval/scenarios.py` scores `DEFAULT_THRESHOLD` and stops picking its own; what the control group would have chosen is printed as a check. The message warns on the 7-day chance only and shows the 14-day chance as a line (decision 3). The constant's comment already says every report uses it; this step makes that true | agent | S | 1a |
+| 3 | **The report and the message follow the one rule.** **Built 2026-12-10** (`ml-one-rule.md`). `eval/scenarios.py` scores `DEFAULT_THRESHOLD` and stops picking its own; what the control group would have chosen is printed as a check. The message warns on the 7-day chance only and shows the 14-day chance as a line (decision 3). The constant's comment already says every report uses it; this step makes that true | agent | S | 1a |
 | 4 | **Forecast record and dataset id.** `run.py --save` also writes `<date>.json`. A saved file is never overwritten, so `latest.txt` goes. The text starts with a line naming the dataset. The id travels with the data: the export writer copies the manifest beside its files, the importer copies the id into the participant folder, and the importer and `run.py` stop when it is missing (proposed, decision 12; CO-A4, FR-A7) | agent | M | 1b, 2, 3 |
 | 5 | **The same forecast alone or in a batch.** In `simulate_forecast`, every random draw for an account comes from that account's own stream, and its past weeks are drawn evenly from its own open days. `run.py` answers "no history before this date" in plain words when the date precedes the first transaction. Test: batch equals alone, given the same pool, paths and seed. Details below | agent | M | 1a |
 | 6 | **Payment-app layout.** **Built 2026-12-10** (`ml-payment-layout.md`): one message in all 7 layouts. The cleanup rules match the descriptions the importer rebuilds for that layout, so its streams and its message equal the other six layouts'. Test: one account through all 7 layouts gives one message. A second test pins the merged refresh fix: a row that posts late is kept | agent | S | 2 |
@@ -870,7 +870,7 @@ Each decision has a proposed answer and a date. If nothing is said by the date, 
 answer stands and the work goes on. Due 2026-12-10: decisions 1, 2, 3, 4, 5, 7, 9 and 13,
 and the first two parts of 11.
 
-- [ ] **1.** Agree the gate: tests T1–T5, the two records CONTINUE also needs, the four
+- [x] **1.** **Decided 2026-12-10:** as proposed. Agree the gate: tests T1–T5, the two records CONTINUE also needs, the four
   outcomes, and the retry's dates: tag 2027-01-02, gate run 2027-01-04, review 2027-01-05
   (proposed). Due 2026-12-10.
 - [x] **2.** Gate reading: `cold_start`, `shock_cluster` and the stated chance are named
@@ -882,7 +882,7 @@ and the first two parts of 11.
   `cold_start`, `shock_cluster` and the stated chance are named known failures in the
   review record, and Stage B rows 3, 2 and 4 pick them up. Every other group is gated.
   The cushion rule stays off. cross-ml-platform.md follows this answer.
-- [ ] **3.** The alert rule.
+- [x] **3.** **Decided 2026-12-10:** (b) and (c) as proposed: "Heads up" on the 7-day chance only, the 14-day chance as a plain line; the chance stays a percentage and the review record says it reads high. Built in step 3. The alert rule.
   - (a) **Taken.** The threshold is 0.10: you chose it (`risk/shortfall.py`, PR #5). The
     rule this plan proposed gives the same answer: the lowest value on the 0.05 grid with at
     most 0.5 false alarms per user per month on the development control group. There it
@@ -911,32 +911,35 @@ and the first two parts of 11.
     hard and gate configs. A participant's own first and last dates gave a late opener a
     different pool than the batch, so the two roads could not agree. `run.py` now refuses
     a date outside those 180 days (`ml-one-pool.md`).
-- [ ] **5.** Gate set: 12,000 accounts, and you pick the seed on 2026-12-21, after the tag
+- [x] **5.** **Decided 2026-12-10:** as proposed. At 8 jobs the report needs about 29 GB (`ml-one-pool.md`). Gate set: 12,000 accounts, and you pick the seed on 2026-12-21, after the tag
   (cross-ml-platform.md, decisions 2 and 4). Due 2026-12-10.
-- [ ] **6.** The wording under 60 days of history (section 4), and 60 days as the line. Due
+- [x] **6.** **Decided 2026-12-10:** the wording as proposed, and 60 days as the line. The wording under 60 days of history (section 4), and 60 days as the line. Due
   2026-12-11, before step 7 opens its pull request.
-- [ ] **7.** The range band 0.75–0.85 for T3 and T4, and a freelance guard (no higher than
+- [x] **7.** **Decided 2026-12-10:** as proposed. T4b (freelance mean error on the standard set) is re-measured before rehearsal 1: it has not been since steps 9a and 8. The range band 0.75–0.85 for T3 and T4, and a freelance guard (no higher than
   $814) in place of a dollar cut. Due 2026-12-10.
-- [ ] **8.** Read the pack on 2026-12-18: 28 participants, about 75 minutes (proposed;
+- [x] **8.** **Decided 2026-12-10:** as proposed. Read the pack on 2026-12-18: 28 participants, about 75 minutes (proposed;
   cross-ml-platform.md, decision 6, covers the 28 statements). Due 2026-12-17.
 - [ ] **9.** Confirm about 9.25 hours between 2026-12-09 and 2026-12-22 for this plan's 15
   reviews. The cross files' own steps add up to three more pull requests before the review
   (cross-compliance.md, steps 1 and 3; cross-fraud-and-risk.md, step 1).
   And say whether `main` requires a review and passing CI (cross-fraud-and-risk.md,
   decision 1, asks the same). Due 2026-12-10.
-- [ ] **10.** `stage-a-forecast.md` is removed and the index row in `README.md` is updated,
+- [x] **10.** **Decided 2026-12-10:** as proposed. `stage-a-forecast.md` is removed and the index row in `README.md` is updated,
   in step 13's pull request (proposed). Due 2026-12-22.
-- [ ] **11.** Three decisions in cross-compliance.md touch this stage. No step waits on one.
+- [x] **11.** **Decided 2026-12-10:** as proposed: the two lender names only (done in step 1b); the existing importer's layout labels stay until after the review. Three decisions in cross-compliance.md touch this stage. No step waits on one.
   - Merchant names (its decision 1, due 2026-12-10): step 1b replaces the two lender names,
     as that decision proposes. "Replace them all" would wait until after the review,
     because generated data stays fixed from step 1b to the gate run.
   - Layout labels in existing code (its decision 2, due 2026-12-10): everything Stage A
     adds says `L1`–`L7` whatever the answer.
   - The wording of data rule 1 (its decision 5): approved in step 12's review, 2026-12-18.
-- [ ] **12.** The dataset-id check (step 4): the importer and `run.py` stop on data that
+- [x] **12.** **Decided 2026-12-10:** as proposed: the importer and `run.py` stop on data with no dataset id (step 4). The dataset-id check (step 4): the importer and `run.py` stop on data that
   carries no dataset id (proposed). It turns CO-A4 from a written rule into code. Or keep
   the written rule only. Due 2026-12-11.
-- [ ] **13.** Agent work and CI minutes: say whether there is a cap. Neither price is
+- [x] **13.** **Decided 2026-12-10:** no cap. CI minutes are watched: about 18 per pull request. Agent work and CI minutes: say whether there is a cap. Neither price is
   recorded in the repo (section 11). This is a budget row, not a choice about the pilot or
   the gate. It is listed here as a proposed decision only so that your answer is on
   record, and no step waits on it. Proposed: no cap for Stage A. Due 2026-12-10.
+- [x] **14.** Step 9b. **Decided 2026-12-10:** not built now. Freelance control coverage is 0.773 on Table A,
+  over the 0.77 line by noise. Rehearsal 1 (2026-12-16) measures it at gate size; step 9b
+  is built only if that reads under 0.77, and is cut otherwise.

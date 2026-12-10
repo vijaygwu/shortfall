@@ -15,7 +15,7 @@ ETS at the simulation's false-alarm rate, control coverage by income type, the
 reliability table and recurring-detection scores. Table B, the held-out income types and
 the rows that are not gated, prints only with ``--held-out``.
 
-Run:  python -m shortfall_ml.eval.scenarios --seed 1207 --threshold 0.10
+Run:  python -m shortfall_ml.eval.scenarios --seed 1207      # at the one alert rule, DEFAULT_THRESHOLD
       python ml/scripts/acceptance_table.py      # Table A on the eight development seeds
 """
 from __future__ import annotations
@@ -34,6 +34,7 @@ from ..data.loaders import daily_balances, daily_net_flow
 from ..data.synth import HELD_OUT_PERSONAS, PERSONAS, SynthConfig, dataset_id, generate
 from ..recurring.detect import detect_recurring, score_detection
 from ..forecast.reference import FORECAST_SIMS, reference_id
+from ..risk import DEFAULT_THRESHOLD
 from .backtest import METHODS, origins, run_backtest
 from .metrics import WEEKS_PER_MONTH, alert_metrics, choose_threshold, threshold_curve
 
@@ -351,7 +352,7 @@ def reliability(bt: pd.DataFrame, bins: int = 10) -> pd.DataFrame:
 @dataclass
 class GateReport:
     threshold: float
-    threshold_chosen: bool
+    control_choice: float | None   # what the control group would pick (decision 3a's rule): a check only
     table_a: pd.DataFrame
     control: pd.DataFrame
     reliability_a: pd.DataFrame
@@ -359,15 +360,27 @@ class GateReport:
     reliability_all: pd.DataFrame | None
 
 
-def gate_report(scored: Scored, threshold: float | None, held_out: bool = False) -> GateReport:
-    chosen = threshold is None
-    if chosen:
-        al, sc, _ = _groups(scored.bt, scored.windows, five_types_only=True)
-        control = sc[sc["group"] == "control"]
-        threshold = float(choose_threshold(threshold_curve(control, "simulation"), 1.0)["threshold"])
+CHECK_MAX_FALSE_ALARMS = 0.5  # decision 3(a): the lowest 0.05 step with at most this many on control
+
+
+def control_choice(scored: Scored) -> float | None:
+    """The threshold the control group would pick by decision 3(a)'s rule: the lowest value on
+    the 0.05 grid with at most 0.5 false alarms per user per month. Printed as a check; the
+    report always scores ``DEFAULT_THRESHOLD`` (Stage A, step 3)."""
+    _, sc, _ = _groups(scored.bt, scored.windows, five_types_only=True)
+    control = sc[(sc["group"] == "control") & (sc["method"] == "simulation")]
+    if control.empty:
+        return None
+    curve = threshold_curve(control, "simulation")
+    ok = curve[curve["false_alarms_per_user_month"] <= CHECK_MAX_FALSE_ALARMS]
+    return float(ok["threshold"].min()) if not ok.empty else None
+
+
+def gate_report(scored: Scored, threshold: float = DEFAULT_THRESHOLD, held_out: bool = False) -> GateReport:
+    """The gate report at ``threshold``, the one alert rule by default. It never picks its own."""
     al, _, _ = _groups(scored.bt, scored.windows, five_types_only=True)
     return GateReport(
-        threshold, chosen,
+        threshold, control_choice(scored),
         gate_table(scored.bt, scored.windows, threshold, TABLE_A, five_types_only=True),
         control_by_type(scored.bt, scored.windows),
         reliability(al),
@@ -409,8 +422,11 @@ def _reliability_md(t: pd.DataFrame) -> list[str]:
 
 def report_markdown(rep: GateReport, scored: Scored, seeds: list[int], n_sims: int) -> str:
     ids = ", ".join(f"`{i}`" for i in scored.dataset_ids)
-    thr = (f"{rep.threshold:.2f}, chosen on this run's control group" if rep.threshold_chosen
-           else f"{rep.threshold:.2f} on the 7-day chance, applied unchanged to every row")
+    check = (f"{rep.control_choice:.2f}" if rep.control_choice is not None else "none on the grid")
+    thr = (f"{rep.threshold:.2f} on the 7-day chance, applied unchanged to every row"
+           + (" (the one alert rule)" if rep.threshold == DEFAULT_THRESHOLD else " (**not** the one alert rule)")
+           + f". Check: this run's control group would pick {check} (at most "
+           f"{CHECK_MAX_FALSE_ALARMS} false alarms per user per month, 0.05 steps)")
     pool = (f"the reference population `{reference_id()}` (ml/configs/synth_reference.yaml), "
             "read up to each forecast date, as in `run.py`")
     held = ("Table B, the held-out income types (tipped, seasonal) and the rows that are not gated, is printed "
@@ -457,8 +473,8 @@ def main(argv: list[str] | None = None) -> str:
     p.add_argument("--config", default="ml/configs/synth_hard.yaml")
     p.add_argument("--seed", type=int, action="append", help="score this seed (repeat for several); default: the config's")
     p.add_argument("--n-accounts", type=int, help="override the config's account count")
-    p.add_argument("--threshold", type=float,
-                   help="alert at this 7-day chance; default: choose one on the control group")
+    p.add_argument("--threshold", type=float, default=DEFAULT_THRESHOLD,
+                   help="alert at this 7-day chance; default: the one alert rule, risk.DEFAULT_THRESHOLD")
     p.add_argument("--n-sims", type=int, default=FORECAST_SIMS, help="paths per forecast (run.py's number by default)")
     p.add_argument("--held-out", action="store_true", help="also print Table B: held-out and ungated rows")
     p.add_argument("--jobs", type=int, default=1, help="score in parallel; results do not change")
