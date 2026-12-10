@@ -79,6 +79,12 @@ of the 15 groups is seasonal income, at 62.8%.
    between the tag and the review. The rule stays one constant, `DEFAULT_THRESHOLD = 0.10`
    in `risk/shortfall.py`, as `ml-forecast-followup.md` has it. This plan no longer adds
    `ml/configs/alert.yaml`; where another plan names that file, it means this constant.
+   **Early freeze, from 2026-12-10 (after PR #32):** nothing under `ml/src` or `ml/configs`
+   merges without the founder's yes, so rehearsals 1 and 2 run the code the tag will hold.
+   One exception, already in this plan: step 9b, if rehearsal 1 reads freelance coverage
+   under 0.77. Dependabot PRs touching ML dependencies or the Python base image wait until
+   after the review. Docs-only PRs still merge under the usual bar. The tag on 2026-12-19
+   still needs the founder's yes.
 2. **Gate set.** `ml/configs/synth_gate.yaml`: the hard config at 12,000 accounts and 180
    days (2026-06-01 to 2026-11-27), about 71,000 user-months. Forecasts are made on 16
    Thursdays, 2026-07-30 to 2026-11-12. You pick the seed on 2026-12-21, after the tag
@@ -854,7 +860,7 @@ image has merged, otherwise in `ml/.venv`. The tag is created once you approve i
 | The lost-pay rule (step 8) has not been tried | T2 keeps failing after a job loss: ONE RETRY | Step 8 on Table A | 2026-12-16 |
 | The stated chance is up to 17 points too high, and the message quotes it | A reader is told 76% when 59% is true | Not fixed in Stage A; the reliability table reports it; Stage B row 4. Your call whether the message keeps showing the number (decision 3) | 2026-12-10 |
 | Tuning to the test: the 8 development seeds are reused for every fix | Development numbers drift upward | The gate seed is fresh and used once. Steps are accepted on Table A; held-out rows are printed afterwards. Rehearsals use development seeds only | 2026-12-21 |
-| Where gate numbers are made. cross-ml-platform.md proposes the repo's `test` container, pinned by digest (its decision 16; FR-A3, due 2026-12-19). No lock file or pinned image exists yet | One commit can give different late digits on two machines. A container can also cap memory below what the batch needs | Rehearsal 2 runs the way the gate run will. If the pinned image is not merged by the freeze, both run in `ml/.venv` and print their library versions | 2026-12-18 |
+| Where gate numbers are made. cross-ml-platform.md proposes the repo's `test` container, pinned by digest (its decision 16; FR-A3, due 2026-12-19). No lock file or pinned image exists yet | One commit can give different late digits on two machines. A container can also cap memory below what the batch needs | Rehearsal 2 runs the way the gate run will. **Settled 2026-12-10:** the lock files and the pinned image are merged (FR-A3, PRs #31 and #32), but the Docker VM has 8 GB and a gate run peaks at about 28 GB, so rehearsals and the gate run on the laptop in `ml/.venv`, installed from `requirements/dev.lock` (ml-gate.md, "Where the gate runs"). Only ETS figures can differ from the container, in the last digit | 2026-12-18 |
 | Other plans quoted this plan's first draft, measured before fix 1: cold start 44.4%, the stated chance up to 18 points, `ml/configs/alert.yaml`, a T5d tolerance | A reader finds two numbers for one thing | The consistency pass of 2026-12-09 changed the other files to 7.3's figures, the constant in `risk/shortfall.py` and T5d's equality. Step 1a's script becomes the one source for any later change | Done 2026-12-09; checked again before the plans are merged |
 | The recorded table in `ml-hard-scenarios.md` predates both fixes | Its scenario rows are flattered (7.4, finding 1) | Step 1a adds a dated note there that points to Table A | 2026-12-11 |
 | The importer is only ever tested on our own writer's files | Shared blind spots stay hidden | Nothing: CO-A4 forbids real exports. Reduced by building the writers from the layout notes in the importer's docstring, in a pull request that does not touch the importer | Step 2 |
