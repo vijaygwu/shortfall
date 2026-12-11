@@ -1,6 +1,6 @@
 # Plan: run sheet for gate rehearsal 1 (seed 11, Wed 2026-12-16)
 
-Date: 2026-12-10 · Status: draft · Docs only: no code, no config
+Date: 2026-12-10 · Status: run 2026-12-11 · Docs only: no code, no config
 
 Rehearsal 1 runs the gate command once on development seed 11 at gate size, on the laptop.
 It worked if `gate.md` is written with a number for every test, and we know one thing for
@@ -144,27 +144,36 @@ All in `~/shortfall-gate/rehearsal-1-seed-11/`:
 ## 7. AI/ML
 No model changes. What to record, from `gate.md`:
 
-### 7.1 Results table (fill in on 2026-12-16)
+### 7.1 Results table (filled in 2026-12-11)
 
 | Item | Value |
 |---|---|
-| Outcome line (KILL / ONE RETRY / HOLD / CONTINUE), with its reason | |
-| T1 (of 15 groups passed) | |
-| T2 (of 15 groups passed) | |
-| T3: control coverage (95% interval), accounts | |
-| T4a: freelance control coverage (95% interval), accounts | |
-| T4b: freelance mean error, standard set (line $814) | |
-| T5a / T5b / T5c / T5d / T5e (passed of total) | |
-| The set can fail: repeat last week caught (line: under 60%) | |
-| Lowest T1 group and its share caught | |
-| Not gated: `cold_start`, `shock_cluster` share caught | |
-| Run time, total and per phase (seconds) | |
-| Peak memory: whole tree (sampled), main, largest replay worker (GB) | |
-| `--jobs` used | |
-| `main` commit (from `git rev-parse`, and as `gate.md` prints it) | |
-| Dataset ids: gate set, reference population, standard set | |
-| Exit code | |
-| Output folder size (`du -sh`) | |
+| Outcome line (KILL / ONE RETRY / HOLD / CONTINUE), with its reason | CONTINUE: T1–T5 all pass (a rehearsal decides nothing) |
+| T1 (of 15 groups passed) | 15 of 15 |
+| T2 (of 15 groups passed) | 15 of 15 |
+| T3: control coverage (95% interval), accounts | 0.823 (0.819–0.826), 1,595 accounts |
+| T4a: freelance control coverage (95% interval), accounts | 0.782 (0.773–0.791), 228 accounts |
+| T4b: freelance mean error, standard set (line $814) | $801 |
+| T5a / T5b / T5c / T5d / T5e (passed of total) | 3,430/3,430 · 6,585/6,585 · 6,585/6,585 · 6,585/6,585 (+490/490 full-history) · 6,585/6,585 (1,568 'until' dates, 0 wrong) |
+| The set can fail: repeat last week caught (line: under 60%) | 25.5% (2,989 of 11,740) |
+| Lowest T1 group and its share caught | Seasonal (held out), 70.1% (66.4–73.6%) |
+| Not gated: `cold_start`, `shock_cluster` share caught | 40.4%, 39.7% |
+| Run time, total and per phase (seconds) | 528.3: report 326.0, standard set 14.7, replay 187.6 |
+| Peak memory: whole tree (sampled), main, largest replay worker (GB) | 26.5 (sampled every 5 s), 2.75, 4.46 |
+| `--jobs` used | 8 |
+| `main` commit (from `git rev-parse`, and as `gate.md` prints it) | `400d6d5cee6e`, both; clean tree |
+| Dataset ids: gate set, reference population, standard set | `gen1.3.0-7f834f28-s11`, `gen1.3.0-6a536f62-s4242`, `gen1.3.0-3bf9e9a2-s42` |
+| Exit code | 0 |
+| Output folder size (`du -sh`) | 314 MB |
+
+**Run early, on 2026-12-11** (06:03–06:12 UTC), while the laptop was idle, instead of
+2026-12-16: the code was already frozen, so it is the same code. Docker Desktop was left
+running (memory read 89% free before the start); the whole-tree peak was 26.5 GB of 48.
+The pack is at `pilot/<dataset id>/pack/reading_pack.md` in the output folder, which stays
+on the laptop.
+
+**Step 9b: cut** (7.2). T4a reads 0.782, at or above 0.77. Draft PR #40 is closed; its
+branch is kept on GitHub, and `ml-freelance-coverage.md` stays on that branch only.
 
 For comparison only: the seed-11 rehearsal in `ml-gate.md` (generator 1.2.0) read CONTINUE,
 T3 0.823 (0.819–0.826), T4a 0.782 (0.773–0.791) on 228 accounts, T4b $801, repeat last week
