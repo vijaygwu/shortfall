@@ -84,7 +84,9 @@ of the 15 groups is seasonal income, at 62.8%.
    One exception, already in this plan: step 9b may be built, if rehearsal 1 reads
    freelance coverage under 0.77. **Decided 2026-12-10:** it still needs the founder's yes
    to merge, like everything else under the freeze (draft PR #40, `ml-freelance-coverage.md`). Dependabot PRs touching ML dependencies or the Python base image wait until
-   after the review. Docs-only PRs still merge under the usual bar. The tag on 2026-12-19
+   after the review. **Decided 2026-12-10:** all three open Dependabot PRs (#34 typescript,
+   #35 setup-python, #36 checkout) stay open, unmerged, until after the review on
+   2026-12-22. Docs-only PRs still merge under the usual bar. The tag on 2026-12-19
    still needs the founder's yes.
 2. **Gate set.** `ml/configs/synth_gate.yaml`: the hard config at 12,000 accounts and 180
    days (2026-06-01 to 2026-11-27), about 71,000 user-months. Forecasts are made on 16
