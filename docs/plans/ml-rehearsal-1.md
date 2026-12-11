@@ -251,11 +251,11 @@ The outcome line is what the gate would say if this were the gate run. It decide
 | T4a reads near 0.77, inside its interval (±0.010 at gate size) | The 9b call turns on noise | Decision 14 reads the point value. Record the interval too | 2026-12-16 |
 | Memory runs out at 8 jobs | The run stops; the test reads "not run" | 5.1 step 4; fall back to `--jobs 4` | 2026-12-16 |
 | The output folder size is not known | Disk fills mid-run | 5.1 step 5; record `du -sh` | 2026-12-16 |
-| Whether the freeze's 9b exception waives the founder's yes. Section 2 calls 9b "one exception" to "nothing merges without the founder's yes" | 9b could merge without a yes | This sheet treats 9b as needing the yes. Founder to confirm | 2026-12-16 |
-| 7.5 says the ML-A4 one-scenario runs happen at rehearsal 1. No config or flag exists, and cross-ml-platform.md says they wait until after the review | Plans disagree | Founder confirms they wait until after the review | 2026-12-16 |
+| Whether the freeze's 9b exception waives the founder's yes | — | Settled 2026-12-10: 9b needs the yes | Settled |
+| When the ML-A4 one-scenario runs happen | — | Settled 2026-12-10: after the review; 7.5 now says so | Settled |
 | The report takes over 30 minutes | Section 10 says both roads would drop to 500 paths, a code change under the freeze | Run time in 7.1 | 2026-12-16 |
 
 ## 13. Decisions needed from you
-- [ ] Confirm step 9b needs your yes to merge, even though section 2 names it the freeze's
-      one exception.
-- [ ] Confirm the ML-A4 one-scenario runs wait until after the review.
+- [x] Step 9b needs your yes to merge, even though section 2 names it the freeze's one
+      exception. **Decided 2026-12-10.**
+- [x] The ML-A4 one-scenario runs wait until after the review. **Decided 2026-12-10.**
