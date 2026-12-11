@@ -963,4 +963,6 @@ and the first two parts of 11.
   record, and no step waits on it. Proposed: no cap for Stage A. Due 2026-12-10.
 - [x] **14.** Step 9b. **Decided 2026-12-10:** not built now. Freelance control coverage is 0.773 on Table A,
   over the 0.77 line by noise. Rehearsal 1 (2026-12-16) measures it at gate size; step 9b
-  is built only if that reads under 0.77, and is cut otherwise.
+  is built only if that reads under 0.77, and is cut otherwise. **Cut 2026-12-11:**
+  rehearsal 1 (run early) read 0.782 (0.773–0.791) at gate size (`ml-rehearsal-1.md`).
+  Draft PR #40 is closed.
