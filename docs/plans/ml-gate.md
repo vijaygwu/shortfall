@@ -143,7 +143,8 @@ A gate run peaks at about 28 GB across 8 jobs (seed 11's rehearsal: 28.4 GB). Do
 Desktop's VM here has 8 GB, so the `gate` service (`docker-compose.yml`: the `test` image
 with no network, `GATE_OUT` mounted at `/out`) can run a full gate only after Docker's
 memory is raised to 32 GB or more, or with far fewer jobs and a much longer run. It is
-not the gate path. Rehearsals and the gate run use the laptop command above:
+not the gate path: rehearsals and the gate run use the laptop command above. For
+reference only, the Docker form is:
 
 ```bash
 GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
@@ -220,7 +221,7 @@ peaked at 5.1 GB. On a smaller machine, `--jobs 4` should about halve the report
 
 `ml/tests/test_gate.py` has 17 tests and runs in about 46 seconds locally.
 
-- Each of the 11 barred seeds is refused without `--rehearsal`, before any work starts
+- Each of the 10 barred seeds is refused without `--rehearsal`, before any work starts
   (the scoring and the replay are patched to fail if called).
 - A gate run refuses `--n-accounts`, `--panel` and `--dates`. Any run refuses an `--out`
   inside the repo or one that is not empty.

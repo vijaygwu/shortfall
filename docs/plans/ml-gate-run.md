@@ -307,7 +307,7 @@ The decided rules (2026-12-10; `ml-gate.md`, "The outcome" and "How 7.5 reads he
 | Memory runs out at 8 jobs | The run stops: HOLD | 5.1 step 4; fall back to `--jobs 4` | 2026-12-21 |
 | The laptop crashes or sleeps mid-run | No table: HOLD | Charger, `caffeinate`, the checks in 5.1; 10.3 | 2026-12-21 |
 | `main` has moved past the tag with docs-only commits | The stamp in `gate.md` differs from `main`'s head | Run at the tag (5.1 step 1). Record the tag's commit, not `main`'s | 2026-12-21 |
-| The crash-gives-HOLD and held-out-gated rules are decided, but `ml-gate.md` words them as the builder's reading, with no date | A reader finds no record of the decision | One line in `ml-gate.md` or the stage A plan's decisions list, docs only | 2026-12-21 |
+| Where the crash-gives-HOLD and held-out-gated rules are recorded | — | Settled: `ml-gate.md` (PR #42) and the stage A plan, section 2, item 10 | Settled |
 | What follows a crash with no code at fault | The HOLD row does not say whether the whole gate re-runs, and on which seed | Founder's decision (section 13) | 2026-12-21 |
 
 ## 13. Decisions needed from you

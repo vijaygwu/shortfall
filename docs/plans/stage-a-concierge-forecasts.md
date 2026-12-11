@@ -118,7 +118,11 @@ of the 15 groups is seasonal income, at 62.8%.
    under 60% caught (25.8% on development seeds). If it passes, the set is too easy and the
    result is ONE RETRY on a harder config.
 10. **In a gate run, a test that was not run counts as failed.** If no gate run happens by
-    2026-12-21, the result is HOLD.
+    2026-12-21, the result is HOLD. **Decided 2026-12-10:** a crash, or a test that did not
+    run, gives HOLD, not KILL, because there is then no complete gate run (`ml-gate.md`,
+    "The outcome"). Tipped and seasonal are gated in T1 and T2 on the gate run like any
+    other group; 7.5's "decides nothing" applies to Table B during development
+    (`ml-gate.md`, "How 7.5 reads here").
 
 **The 15 groups** for T1 and T2: all forecasts; the control group (no scenario, a default
 income type); each of the 7 income types (gig, hourly, freelance, two jobs, salaried, and
@@ -170,7 +174,7 @@ scenarios counts in both.
 |---|---|
 | T1–T5 all pass | **CONTINUE**, once step 12 and the model-risk row are in; if one is missing, the day it lands. Stage B's gate in is met (its section 2, line 1). Its day 0 is the day you declare CONTINUE. Step 13 records the gate table. |
 | T1 fails on all forecasts or on the control group | **KILL.** The memo's rule: change direction. Stage B does not start. A decision record says which number failed and on which dataset. Next comes a new memo that re-tests the wedge (credit building or scam protection) or the segment, on synthetic data. The generator, importer and gate harness are kept. |
-| T1 fails in another group; or T2, T3 or T4 fails | **ONE RETRY.** Fixes until 2026-12-31. Tag `stage-a-v0.3` on 2027-01-02. One gate run on 2027-01-04, on a new seed you pick that day. Review on 2027-01-05 (proposed, decision 1). If T1 fails again: KILL. If only T2, T3 or T4 fails again, it comes to you with the numbers: carry it into Stage B as a named known failure (its rows 5 and 6 test the range and the income types again), or KILL. |
+| T1 fails in another group; or T2, T3 or T4 fails; or the set is too easy (item 9) | **ONE RETRY.** Fixes until 2026-12-31. Tag `stage-a-v0.3` on 2027-01-02. One gate run on 2027-01-04, on a new seed you pick that day. Review on 2027-01-05 (decision 1, decided 2026-12-10). If T1 fails again: KILL. If only T2, T3 or T4 fails again, it comes to you with the numbers: carry it into Stage B as a named known failure (its rows 5 and 6 test the range and the income types again), or KILL. |
 | Only T5 fails, or no gate run happened | **HOLD.** A defect in the path, not a verdict on the forecast. Stage B stays closed. The defect is fixed and T5 runs again on the same seed. If the fix touches forecast code, the whole gate runs again on a new seed. Still open on 2027-01-05: it comes to you, for more time or KILL. |
 
 ## 3. Scope
