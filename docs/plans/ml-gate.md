@@ -110,7 +110,8 @@ standard set in full, and checks three things against the printed digits:
 
 - the all-forecasts and freelance lines of the seed-42 table, every column but the last;
 - the T4b row;
-- the dataset id `gen1.2.0-3bf9e9a2-s42`.
+- the dataset id `gen1.2.0-3bf9e9a2-s42` (generator 1.2.0; `main` now pins
+  `gen1.3.0-3bf9e9a2-s42`, see the note under "Measured at real size").
 
 These are today's numbers:
 
@@ -140,7 +141,8 @@ PYTHONPATH=ml/src ml/.venv/bin/python -m shortfall_ml.eval.gate --seed N --jobs 
 A gate run peaks at about 28 GB across 8 jobs (seed 11's rehearsal: 28.4 GB). Docker
 Desktop's VM here has 8 GB, so the `gate` service (`docker-compose.yml`: the `test` image
 with no network, `GATE_OUT` mounted at `/out`) can run a full gate only after Docker's
-memory is raised to 32 GB or more, or with far fewer jobs and a much longer run:
+memory is raised to 32 GB or more, or with far fewer jobs and a much longer run. It is
+not the gate path. Rehearsals and the gate run use the laptop command above:
 
 ```bash
 GATE_OUT=~/shortfall-gate/seed-N docker compose run --rm gate --seed N --jobs 8
@@ -159,6 +161,12 @@ The command, from the repo root on this laptop (18 cores, 48 GB):
 Seed 11 is a development seed, so the run is a rehearsal. The gate set is
 `gen1.2.0-7f834f28-s11`, the reference population is `gen1.2.0-6a536f62-s4242`, and the
 standard set is `gen1.2.0-3bf9e9a2-s42`. All data is synthetic.
+
+**Note, 2026-12-10: generator version.** The `gen1.2.0-*` ids and the numbers in this file
+were measured under generator 1.2.0, and they stay as run. `main` now runs generator 1.3.0
+(PR #27, `ml-invented-names.md`), which changed names only: amounts, dates and random
+draws are unchanged. `test_gate.py` on `main` pins `gen1.3.0-3bf9e9a2-s42`. Rehearsal 1
+on 2026-12-16 (`ml-rehearsal-1.md`) will record the 1.3.0 ids.
 
 **First run: T5 failed, and the outcome would have been HOLD.** T1–T4 and the set check
 passed. The replay found two defects in the path, each in 1 forecast out of about 6,585:
@@ -232,8 +240,10 @@ Also new: one importer test (a one-day newest-first file, L1 and L4) and one pil
 (the one-cent rounding).
 
 The full suite (`ml/tests` and `services/demo/tests`) gives 267 passed locally, and
-`ml/tests` in Docker gives 214 passed. A tiny rehearsal of the command itself also ran
-in the `test` container: `docker compose run --rm test python -m shortfall_ml.eval.gate --seed 11 --rehearsal --jobs 4 --n-accounts 120 --panel 7 --dates 2 --out /tmp/gate_docker`. It wrote the marked table in 302 seconds, most of them on the 500-account standard set, and exited 0. Its T1 and T2 fail on counts, as they must at 120 accounts. T3, T4, T5 and the set check pass. Table A from
+`ml/tests` in Docker gives 214 passed. A tiny smoke test of the command itself also ran
+in the `test` container. It is a smoke test only, not the gate path: rehearsals and the
+gate run on the laptop in `ml/.venv` ("Where the gate runs"; stage-a-concierge-forecasts.md,
+section 12, the "Where gate numbers are made" row, settled 2026-12-10). The smoke test: `docker compose run --rm test python -m shortfall_ml.eval.gate --seed 11 --rehearsal --jobs 4 --n-accounts 120 --panel 7 --dates 2 --out /tmp/gate_docker`. It wrote the marked table in 302 seconds, most of them on the 500-account standard set, and exited 0. Its T1 and T2 fail on counts, as they must at 120 accounts. T3, T4, T5 and the set check pass. Table A from
 `ml/scripts/acceptance_table.py --jobs 8` is identical to step 3's.
 
 ## Notes
@@ -244,7 +254,9 @@ in the `test` container: `docker compose run --rm test python -m shortfall_ml.ev
   are on this branch as their own commit. They can be split into a separate pull request.
 - **ETS depends on the environment.** ETS figures can differ in the last digit between
   the laptop and the container (see FR-A9 above). T2 compares the simulation with ETS, so
-  the gate run should happen in one stated environment, as the plan's rehearsal 2 says.
+  the gate run should happen in one stated environment. That environment is the laptop,
+  in `ml/.venv`, for both rehearsals and the gate run (stage-a-concierge-forecasts.md,
+  section 12, the "Where gate numbers are made" row, settled 2026-12-10).
 - **`--out` defaults to a new temporary folder.** The replay already refused a folder
   that is not empty. The gate also refuses any folder inside the repo, so its synthetic
   outputs cannot be committed by accident.
