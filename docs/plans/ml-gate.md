@@ -62,7 +62,8 @@ So on this command the held-out rows are printed, and they are gated like any ot
 On a rehearsal they decide nothing. A held-out row in a rehearsal can only prompt a
 general fix, which is accepted on Table A. "All forecasts" covers every account, the
 held-out types included, as Table B's row does. The scenario rows also run over all
-accounts, as section 2's T1 and T2 figures do.
+accounts, as section 2's T1 and T2 figures do. **Decided 2026-12-10:** the founder
+approved gating the tipped and seasonal rows in T1 and T2 on the gate run.
 
 **Counts.** A gated group needs at least 400 shortfalls (section 2, item 6; ML-S18).
 Under 400, both T1 and T2 fail for that group, with "under 400 shortfalls, so not
@@ -91,7 +92,7 @@ writes it, and the review records the decision.
 - **HOLD:** only T5 fails. HOLD also applies when T1–T4 did not all run, because then
   there is no complete gate run (item 10). I read it this way so that a crash in the
   report gives HOLD, not KILL. Section 2 says HOLD is "a defect in the path, not a verdict
-  on the forecast".
+  on the forecast". **Decided 2026-12-10:** the founder approved this reading.
 - **CONTINUE:** all of T1–T5 pass. The line adds that CONTINUE also needs step 12 and the
   model-risk row, which the command cannot see.
 
