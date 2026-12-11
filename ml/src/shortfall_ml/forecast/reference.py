@@ -34,6 +34,7 @@ FORECAST_SIMS = 1000      # paths per forecast, on both roads
 FORECAST_SEED = 0         # every forecast date uses it; the date is in each account's stream key
 CALIBRATION_SIMS = 500    # paths per past forecast in the range calibration
 CALIBRATION_SEED = 0
+CALIBRATION_PAST = 8      # past forecast dates, a week apart, in the range calibration (4 until step 9b)
 
 
 @lru_cache(maxsize=1)
@@ -41,7 +42,7 @@ def reference_config() -> SynthConfig:
     if CONFIG.exists():
         return SynthConfig.from_yaml(str(CONFIG))
     # Installed without the repo's configs: the same values, written out.
-    return SynthConfig(seed=REFERENCE_SEED, n_accounts=300, start_date="2026-06-01", days=180,
+    return SynthConfig(seed=REFERENCE_SEED, n_accounts=1200, start_date="2026-06-01", days=180,
                        spend_ratio_low=0.75, spend_ratio_high=1.02)
 
 
@@ -98,8 +99,8 @@ def reference_scale(as_of) -> np.ndarray | None:
     d = check_date(as_of)
     if d not in _SCALES:
         tx, bal = reference_population()
-        _SCALES[d] = fit_range_scale(tx, bal, d, seed=CALIBRATION_SEED, n_sims=CALIBRATION_SIMS,
-                                     pools=reference_pool)
+        _SCALES[d] = fit_range_scale(tx, bal, d, n_past=CALIBRATION_PAST, seed=CALIBRATION_SEED,
+                                     n_sims=CALIBRATION_SIMS, pools=reference_pool)
     return _SCALES[d]
 
 

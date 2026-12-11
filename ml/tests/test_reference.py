@@ -34,7 +34,7 @@ def test_reference_config_is_the_standard_mix_on_the_scored_dates():
     assert (cfg.start_date, cfg.days) == (hard["start_date"], hard["days"])
     # The written-out fallback (installed without the repo's configs) is the same population.
     from shortfall_ml.data.synth import SynthConfig
-    fallback = SynthConfig(seed=4242, n_accounts=300, start_date="2026-06-01", days=180,
+    fallback = SynthConfig(seed=4242, n_accounts=1200, start_date="2026-06-01", days=180,
                            spend_ratio_low=0.75, spend_ratio_high=1.02)
     assert fallback == cfg
 
@@ -46,6 +46,19 @@ def test_reference_population_is_built_once_and_covers_its_dates():
     assert tx["account_id"].nunique() == ref.reference_config().n_accounts
     assert ref.reference_population()[0] is tx
     assert ref.reference_id().endswith("-s4242")
+
+
+def test_larger_reference_keeps_the_first_300_accounts():
+    # Step 9b grew the pool from 300 to 1,200 accounts; the first 300 are the old pool's.
+    import dataclasses
+
+    from shortfall_ml.data.synth import generate
+    cfg = ref.reference_config()
+    assert cfg.n_accounts == 1200 and ref.CALIBRATION_PAST == 8
+    old = generate(dataclasses.replace(cfg, n_accounts=300))["transactions"]
+    tx = generate(cfg)["transactions"]
+    new = tx[tx["account_id"].isin(old["account_id"].unique())]
+    pd.testing.assert_frame_equal(old.reset_index(drop=True), new.reset_index(drop=True))
 
 
 def test_dates_outside_the_reference_are_refused():
@@ -67,7 +80,8 @@ def test_pool_and_calibration_are_cached_per_date():
 def test_cached_pools_give_the_same_calibration():
     from shortfall_ml.forecast.simulate import fit_range_scale
     tx, bal = ref.reference_population()
-    own = fit_range_scale(tx, bal, AS_OF, seed=ref.CALIBRATION_SEED, n_sims=ref.CALIBRATION_SIMS)
+    own = fit_range_scale(tx, bal, AS_OF, n_past=ref.CALIBRATION_PAST, seed=ref.CALIBRATION_SEED,
+                          n_sims=ref.CALIBRATION_SIMS)
     np.testing.assert_array_equal(own, ref.reference_scale(AS_OF))
 
 

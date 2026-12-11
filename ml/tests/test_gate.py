@@ -22,13 +22,15 @@ CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 # on macOS, OpenBLAS on Linux), which moves ETS's fitted parameters in the last digits
 # (docs/plans/infra-lock-file.md). Every simulation digit is the same in both.
 SEED_42_ID = "gen1.3.0-3bf9e9a2-s42"
+# Moved on purpose by step 9b (docs/plans/ml-freelance-coverage.md): a 1,200-account
+# reference and 8 past dates in the range calibration widen the range.
 SEED_42_ROWS = [
-    "| All forecasts | 500 | 8,000 | 418 | 387 | 92.6% (90.2–94.8%) | 0.36 (0.32–0.41) | 0.824 (0.817–0.830) "
+    "| All forecasts | 500 | 8,000 | 418 | 387 | 92.6% (90.2–94.8%) | 0.38 (0.33–0.43) | 0.836 (0.830–0.843) "
     "| $292 |",
-    "| Freelance | 74 | 1,184 | 70 | 69 | too few to judge | 0.39 (0.26–0.54) | 0.772 (0.753–0.791) | $801 |",
+    "| Freelance | 74 | 1,184 | 70 | 69 | too few to judge | 0.39 (0.26–0.55) | 0.793 (0.774–0.813) | $802 |",
 ]
 T4B_ROW = (f"| T4b | Freelance, standard set (`{SEED_42_ID}`) | mean error over 14 days ≤ $814 (the tag's) "
-           "| 74 accounts, 1,184 forecasts. Mean error $801 | — | PASS |")
+           "| 74 accounts, 1,184 forecasts. Mean error $802 | — | PASS |")
 
 
 @pytest.fixture
@@ -149,7 +151,7 @@ def test_tiny_rehearsal_lists_every_test_and_group(tiny):
     assert len(res.rows) == 2 * 17 + 3 + 10 + 2
     did = G.dataset_id(G.gate_config(11, 120))
     assert f"`{did}`" in md and res.dataset_ids["gate set"] == did and f"`{SEED_42_ID}`" in md
-    assert "`gen1.3.0-6a536f62-s4242`" in md
+    assert "`gen1.3.0-bd64110d-s4242`" in md
     assert "95% interval" in md and "caught " in md
     # The ungated rows are reported, never PASS or FAIL.
     for ln in lines:

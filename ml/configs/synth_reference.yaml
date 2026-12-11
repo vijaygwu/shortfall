@@ -7,8 +7,10 @@
 # (ml/tests/test_reference.py). Income types and spending are the standard set's
 # (synth.yaml); its dates are the scored sets' dates. No scenarios.
 # All users are synthetic, permanently (docs/decisions/0003-synthetic-users-only.md).
+# 1,200 accounts (300 until step 9b, docs/plans/ml-freelance-coverage.md): its first 300
+# are the old population's 300, and the calibration sees four times as many outcomes.
 seed: 4242
-n_accounts: 300
+n_accounts: 1200
 start_date: "2026-06-01"
 days: 180
 
