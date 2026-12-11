@@ -81,8 +81,9 @@ of the 15 groups is seasonal income, at 62.8%.
    `ml/configs/alert.yaml`; where another plan names that file, it means this constant.
    **Early freeze, from 2026-12-10 (after PR #32):** nothing under `ml/src` or `ml/configs`
    merges without the founder's yes, so rehearsals 1 and 2 run the code the tag will hold.
-   One exception, already in this plan: step 9b, if rehearsal 1 reads freelance coverage
-   under 0.77. Dependabot PRs touching ML dependencies or the Python base image wait until
+   One exception, already in this plan: step 9b may be built, if rehearsal 1 reads
+   freelance coverage under 0.77. **Decided 2026-12-10:** it still needs the founder's yes
+   to merge, like everything else under the freeze (draft PR #40, `ml-freelance-coverage.md`). Dependabot PRs touching ML dependencies or the Python base image wait until
    after the review. Docs-only PRs still merge under the usual bar. The tag on 2026-12-19
    still needs the founder's yes.
 2. **Gate set.** `ml/configs/synth_gate.yaml`: the hard config at 12,000 accounts and 180
@@ -639,7 +640,9 @@ simulation only, 500 paths.
   steps 5 and 9a an account gets the same paths from the same pool on both roads, and T5d
   asks for equality.
 - **One cause per row.** Scenario rows overlap. The one-scenario runs of ML-A4 separate
-  them. They run at rehearsal 1 if step 1a has merged. The gate does not need them.
+  them. **Decided 2026-12-10:** they wait until after the review, as cross-ml-platform.md's
+  ML-A4 row has it; running them at rehearsal 1 would need a new file under the frozen
+  `ml/configs`. The gate does not need them.
 - **Not too easy.** Repeat last week must stay under 60% caught on the gate set (ML-S16).
   The other half of that check, an oracle that must pass, is built in Stage B (its step 4).
 
