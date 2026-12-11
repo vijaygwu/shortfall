@@ -720,7 +720,7 @@ You review every pull request (`.github/CODEOWNERS` names one owner).
 | 9a | **One pool, one calibration, the same draws on both roads.** Scope listed below. Done when a saved `run.py` record equals the batch row for 60 accounts on 3 dates (T5d's line); the report at 12,000 accounts runs in under 30 minutes; and a `run.py` forecast takes under 0.1 seconds after the first of a date (0.52 today; 6.2 for the first; review run). Accepted on Table A: T1 13 of 13, T3 and T4a in their band | agent | L | 1a, 5 |
 | 9b | **Freelance coverage.** Raise freelance control coverage on Table A from 0.764 to 0.77 or more, with T3 in its band and T1 at 13 of 13. Three tries have failed (7.4, finding 13); the next is a larger pool for the calibration | agent | M | 9a |
 | 10 | **Pilot replay.** **Built 2026-12-10** (`ml-pilot.md`): on seed 1207 at 12,000 accounts, T5a–T5e all pass (3,430 of 3,430 files; 6,682 of 6,682 participant-weeks), in 3 minutes 17 seconds with `--jobs 8`. `eval/pilot.py`: draw the panel; date by date, write each export, import it and run `run.py --as-of --save`; score from saved records; run checks T5a–T5e; build the reading pack. It calls the two tools' own `main()` inside one process, and goes date by date because `run.py` keeps statistics for 8 dates. A test runs the two command lines themselves for 7 participants, one per layout. Done when the whole replay takes under 30 minutes on a laptop | agent | L | 2, 4, 5, 9a |
-| 11 | **Gate config and one command.** **Built 2026-12-10** (`ml-gate.md`): a rehearsal on seed 11 at 12,000 accounts passes T1–T5 and writes the table in 8 minutes 41 seconds with `--jobs 8`, peak 28 GB; its first run found two one-in-6,585 defects in the replay's path, both fixed on this branch. `ml/configs/synth_gate.yaml`. `python -m shortfall_ml.eval.gate --seed N` runs the report and the replay, on a laptop or in the repo's `test` container, and writes one table: T1–T5, pass or fail, with counts, intervals and dataset ids for all 15 gated groups and the two that are not gated. It refuses seeds 42, 4242, 1207 and 11–17 unless run with `--rehearsal`, which marks the output as a rehearsal. A test pins the seed-42 row (FR-A9) | agent | M | 1a, 10 |
+| 11 | **Gate config and one command.** **Built 2026-12-10** (`ml-gate.md`): a rehearsal on seed 11 at 12,000 accounts passes T1–T5 and writes the table in 8 minutes 41 seconds with `--jobs 8`, peak 28 GB; its first run found two one-in-6,585 defects in the replay's path, both fixed on this branch. `ml/configs/synth_gate.yaml`. `python -m shortfall_ml.eval.gate --seed N` runs the report and the replay on the laptop, in `ml/.venv` (section 12, the "Where gate numbers are made" row), and writes one table: T1–T5, pass or fail, with counts, intervals and dataset ids for all 15 gated groups and the two that are not gated. It refuses seeds 42, 4242, 1207 and 11–17 unless run with `--rehearsal`, which marks the output as a rehearsal. A test pins the seed-42 row (FR-A9) | agent | M | 1a, 10 |
 | 12 | **Docs: the stale-wording sweep** (CO-A3), in all six places listed below. **Built 2026-12-10** (`docs-stale-wording.md`): docs, comments and docstrings only; flag and folder names, bank layout labels and company names left as decision 11 and CO-A3 say | me | S | 10 |
 | 13 | **Review record.** `docs/decisions/<next number>-stage-a-review.md`: the gate table, the outcome, what follows. The same pull request removes `stage-a-forecast.md` and updates the index row in `README.md` | me | S | 11 |
 
@@ -788,9 +788,12 @@ pull request for all six places.
 **Day by day.** Agents may build on an open pull request's branch; merges happen in order.
 The first replay, both rehearsals, the tag and the gate run are owned by me. Each run is one
 command in the repo's checkout on your laptop; the command line and its output go into the
-pull request or the review record. Rehearsal 2 runs the way the gate run will: in the
-repo's `test` container if cross-ml-platform.md's decision 16 stands and FR-A3's pinned
-image has merged, otherwise in `ml/.venv`. The tag is created once you approve it.
+pull request or the review record. Rehearsal 2 runs the way the gate run will: on the
+laptop, in `ml/.venv` installed from `requirements/dev.lock`. The Docker VM has 8 GB and a
+gate run peaks at about 28 GB, so the `test` container is not the gate path (section 12,
+the "Where gate numbers are made" row, settled 2026-12-10). A 120-account smoke run in the
+container stays documented in ml-gate.md as a smoke test only. The tag is created once you
+approve it.
 
 | Date | Work | You | Checkpoint |
 |---|---|---|---|
@@ -801,9 +804,9 @@ image has merged, otherwise in `ml/.venv`. The tag is created once you approve i
 | Sat 12-12 | Steps 4, 7, 8, 9a. Step 10 starts | Nothing asked | Last day for step 5's "batch equals alone" test to pass |
 | Sun 12-13 | Pull requests for 4 and 7 | Nothing asked | — |
 | Mon 12-14 | First replay of the panel (me): 490 participants drawn from seed 1207 at 12,000 accounts | Review 3, 4, 5, 6, 7 | **1.** The replay runs end to end. T5's numbers are known |
-| Tue 12-15 | Pull requests for 8, 9a, 10. Steps 9b and 11 start | — | — |
-| Wed 12-16 | Rehearsal 1 (me): the report and the replay on seed 11 at 12,000 accounts | Review 8, 9a, 10 | **2.** Every test has a number at gate size. Step 8 is in or out of the freeze |
-| Thu 12-17 | Fixes from rehearsal 1. Pull requests for 9b, 11, 12. The pack is built | — | — |
+| Tue 12-15 | Pull requests for 8, 9a, 10: merged early (8: PR #17, 2026-12-09; 9a: PR #14, 2026-12-09; 10: PR #24, 2026-12-10). Steps 9b and 11 start; 11 merged early (PR #25, 2026-12-10) | — | — |
+| Wed 12-16 | Rehearsal 1 (me): the report and the replay on seed 11 at 12,000 accounts. Run sheet: [ml-rehearsal-1.md](ml-rehearsal-1.md) | Review 8, 9a, 10 | **2.** Every test has a number at gate size. Step 8 is in or out of the freeze |
+| Thu 12-17 | Fixes from rehearsal 1. Pull requests for 9b, 11, 12; 11 and 12 merged early (11: PR #25, 2026-12-10; 12: PR #23, 2026-12-10). The pack is built | — | — |
 | Fri 12-18 | Rehearsal 2 (me): the gate command with `--rehearsal`, on seed 12 at 12,000 accounts | Review 9b, 11, 12. Read the pack (75 minutes) | **3.** Go or no-go for the freeze. Step 9b is in or out |
 | Sat 12-19 | Tag `stage-a-v0.2` (me). CI green | Approve the tag (10 minutes) | Freeze |
 | Sun 12-20 | Spare day. Nothing planned | — | — |
