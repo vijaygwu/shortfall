@@ -1,6 +1,6 @@
 # Plan: run sheet for gate rehearsal 2 (seed 12, Fri 2026-12-18)
 
-Date: 2026-12-10 · Status: draft · Docs only: no code, no config
+Date: 2026-12-10 · Status: run 2026-12-11 · Docs only: no code, no config
 
 Rehearsal 2 runs the way the gate run will: the same command as the gate run on 2026-12-21,
 with `--rehearsal` added, on development seed 12 at gate size, on the laptop. It worked if
@@ -188,37 +188,42 @@ The logs sit next to it: `~/shortfall-gate/rehearsal-2-console.log` and
 ## 7. AI/ML
 No model changes. What to record, from `gate.md`:
 
-### 7.1 Results table (fill in on the day it runs)
+### 7.1 Results table (filled in 2026-12-11)
 The rehearsal 1 column is copied from `ml-rehearsal-1.md` 7.1, for comparison only.
 
 | Item | Rehearsal 2 (seed 12) | Rehearsal 1 (seed 11) |
 |---|---|---|
-| Date run, and time the command started | _to fill_ | _to fill_ |
-| `main` commit (from `git rev-parse`, and as `gate.md` prints it) | _to fill_ | _to fill_ |
-| `ml/` changes since rehearsal 1: pull requests, each with the founder's yes (5.1 step 1) | _to fill_ | — |
-| Step 9b: merged or cut (PR #40) | _to fill_ | _to fill_ |
-| Outcome line (KILL / ONE RETRY / HOLD / CONTINUE), with its reason | _to fill_ | _to fill_ |
-| T1 (of 15 groups passed) | _to fill_ | _to fill_ |
-| T2 (of 15 groups passed) | _to fill_ | _to fill_ |
-| T3: control coverage (95% interval), accounts | _to fill_ | _to fill_ |
-| T4a: freelance control coverage (95% interval), accounts | _to fill_ | _to fill_ |
-| T4b: freelance mean error, standard set (line $814) | _to fill_ | _to fill_ |
-| T5a / T5b / T5c / T5d / T5e (passed of total) | _to fill_ | _to fill_ |
-| The set can fail: repeat last week caught (line: under 60%) | _to fill_ | _to fill_ |
-| Lowest T1 group and its share caught | _to fill_ | _to fill_ |
-| Tipped and seasonal (held out): T1 share caught, T2 result | _to fill_ | _to fill_ |
-| Not gated: `cold_start`, `shock_cluster` share caught | _to fill_ | _to fill_ |
-| Run time, total and per phase (seconds) | _to fill_ | _to fill_ |
-| Peak memory: whole tree (sampled), main, largest replay worker (GB) | _to fill_ | _to fill_ |
-| `--jobs` used | _to fill_ | _to fill_ |
-| Dataset ids: gate set, reference population, standard set | _to fill_ | _to fill_ |
-| Exit code | _to fill_ | _to fill_ |
-| `REHEARSAL` file present (yes / no) | _to fill_ | _to fill_ |
-| Output folder size (`du -sh`) | _to fill_ | _to fill_ |
+| Date run, and time the command started | 2026-12-11, 06:12:51 UTC | 2026-12-11, 06:03:26 UTC |
+| `main` commit (from `git rev-parse`, and as `gate.md` prints it) | `400d6d5cee6e`, both; clean tree (a worktree pinned at that commit) | `400d6d5cee6e`, both; clean tree |
+| `ml/` changes since rehearsal 1: pull requests, each with the founder's yes (5.1 step 1) | None (same commit) | — |
+| Step 9b: merged or cut (PR #40) | Cut (PR #40 closed) | Cut: T4a 0.782 ≥ 0.77 |
+| Outcome line (KILL / ONE RETRY / HOLD / CONTINUE), with its reason | CONTINUE: T1–T5 all pass | CONTINUE: T1–T5 all pass |
+| T1 (of 15 groups passed) | 15 of 15 | 15 of 15 |
+| T2 (of 15 groups passed) | 15 of 15 | 15 of 15 |
+| T3: control coverage (95% interval), accounts | 0.819 (0.816–0.823), 1,621 | 0.823 (0.819–0.826), 1,595 |
+| T4a: freelance control coverage (95% interval), accounts | 0.773 (0.764–0.784), 249 | 0.782 (0.773–0.791), 228 |
+| T4b: freelance mean error, standard set (line $814) | $801 | $801 |
+| T5a / T5b / T5c / T5d / T5e (passed of total) | 3,430/3,430 · 6,702/6,702 · 6,702/6,702 · 6,702/6,702 (+490/490) · 6,702/6,702 (1,519 'until' dates, 0 wrong) | 3,430/3,430 · 6,585/6,585 · 6,585/6,585 · 6,585/6,585 (+490/490) · 6,585/6,585 (1,568 'until' dates, 0 wrong) |
+| The set can fail: repeat last week caught (line: under 60%) | 26.2% | 25.5% |
+| Lowest T1 group and its share caught | Seasonal (held out), 72.5% (68.8–75.8%) | Seasonal (held out), 70.1% (66.4–73.6%) |
+| Tipped and seasonal (held out): T1 share caught, T2 result | 81.7%, 72.5%; T2 PASS, PASS | 81.2%, 70.1%; T2 PASS, PASS |
+| Not gated: `cold_start`, `shock_cluster` share caught | 43.1%, 39.4% | 40.4%, 39.7% |
+| Run time, total and per phase (seconds) | 533.1: report 331.2, standard set 14.7, replay 187.2 | 528.3: report 326.0, standard set 14.7, replay 187.6 |
+| Peak memory: whole tree (sampled), main, largest replay worker (GB) | 27.2, 2.76, 5.02 | 26.5, 2.75, 4.46 |
+| `--jobs` used | 8 | 8 |
+| Dataset ids: gate set, reference population, standard set | `gen1.3.0-5a4880e9-s12`, `gen1.3.0-6a536f62-s4242`, `gen1.3.0-3bf9e9a2-s42` | `gen1.3.0-7f834f28-s11`, `gen1.3.0-6a536f62-s4242`, `gen1.3.0-3bf9e9a2-s42` |
+| Exit code | 0 | 0 |
+| `REHEARSAL` file present (yes / no) | yes | yes |
+| Output folder size (`du -sh`) | 324 MB | 314 MB |
 
 Also for comparison only: the seed-11 rehearsal in `ml-gate.md` (generator 1.2.0) read
 CONTINUE, T3 0.823 (0.819–0.826), T4a 0.782 (0.773–0.791) on 228 accounts, T4b $801, repeat
 last week 25.5%, 521 seconds, 28.4 GB.
+
+**Run early, on 2026-12-11**, straight after rehearsal 1, on the same commit and with no
+fixes needed. Every test that passed on seed 11 passes on seed 12. T4a is lower, 0.773
+(0.764–0.784), still inside its band with its whole interval above 0.75; the 9b call was
+rehearsal 1's (7.2). Docker Desktop was left running; the whole-tree peak was 27.2 GB of 48.
 
 A different number on seed 12 is not by itself a fault: it is a second draw of the same
 code. What matters is whether a test that passed on seed 11 fails here, or the reverse.
