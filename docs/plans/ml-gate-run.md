@@ -289,7 +289,9 @@ The decided rules (2026-12-10; `ml-gate.md`, "The outcome" and "How 7.5 reads he
   reached (from the console log) and the last memory reading. Do not start again on my
   own. The plan's HOLD row covers re-running T5 on the same seed after a fix, and the whole
   gate on a new seed when the fix touches forecast code. It does not say what follows a
-  crash with no code at fault. That comes to the founder (section 13).
+  crash with no code at fault. Decided 2026-12-10 (section 13): a new fresh seed, picked
+  as in 5.2, and one more run the same day if time allows; both seeds and the crash are
+  recorded. Otherwise HOLD stands.
 - Keep the partial folder and the logs until the review. Never reuse the folder.
 
 ## 11. Costs
@@ -308,10 +310,10 @@ The decided rules (2026-12-10; `ml-gate.md`, "The outcome" and "How 7.5 reads he
 | The laptop crashes or sleeps mid-run | No table: HOLD | Charger, `caffeinate`, the checks in 5.1; 10.3 | 2026-12-21 |
 | `main` has moved past the tag with docs-only commits | The stamp in `gate.md` differs from `main`'s head | Run at the tag (5.1 step 1). Record the tag's commit, not `main`'s | 2026-12-21 |
 | Where the crash-gives-HOLD and held-out-gated rules are recorded | — | Settled: `ml-gate.md` (PR #42) and the stage A plan, section 2, item 10 | Settled |
-| What follows a crash with no code at fault | The HOLD row does not say whether the whole gate re-runs, and on which seed | Founder's decision (section 13) | 2026-12-21 |
+| What follows a crash with no code at fault | — | Settled 2026-12-10: a new fresh seed, one more run that day if time allows (section 13) | Settled |
 
 ## 13. Decisions needed from you
-- [ ] **After a crash with no table and no code at fault, what runs next?** Proposed: you
-      pick a new fresh seed the same way (5.2), the first seed and the crash are recorded,
-      and the gate runs once more on 2026-12-21 if time allows. Otherwise HOLD stands for
-      the review. Due 2026-12-21, before the run.
+- [x] **After a crash with no table and no code at fault, what runs next?** **Decided
+      2026-12-10:** you pick a new fresh seed the same way (5.2), the first seed and the
+      crash are recorded, and the gate runs once more on 2026-12-21 if time allows.
+      Otherwise HOLD stands for the review.
