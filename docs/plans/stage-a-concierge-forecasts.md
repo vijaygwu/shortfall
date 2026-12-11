@@ -122,7 +122,9 @@ of the 15 groups is seasonal income, at 62.8%.
     run, gives HOLD, not KILL, because there is then no complete gate run (`ml-gate.md`,
     "The outcome"). Tipped and seasonal are gated in T1 and T2 on the gate run like any
     other group; 7.5's "decides nothing" applies to Table B during development
-    (`ml-gate.md`, "How 7.5 reads here").
+    (`ml-gate.md`, "How 7.5 reads here"). If the gate run crashes with no table and no
+    code at fault, you pick a new fresh seed and the gate runs once more that day, if time
+    allows; both seeds and the crash are recorded (`ml-gate-run.md`, 10.3).
 
 **The 15 groups** for T1 and T2: all forecasts; the control group (no scenario, a default
 income type); each of the 7 income types (gig, hourly, freelance, two jobs, salaried, and
