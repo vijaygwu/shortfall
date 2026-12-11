@@ -32,6 +32,7 @@ working version and the trigger to upgrade it".
 |---|---|---|---|---|
 | stage-a-concierge-forecasts.md | 1 | 8.35 | Buildable (7) | PASS; re-baselining on main |
 | stage-b-forecast-app.md | 1 | 8.75 | Buildable, Compliance, Readable (8) | PASS; revising |
+| stage-b-forecast-app.md | 2 | 8.65 | Readable (7) | PASS; rebased on Stage A as built, reviewer fixes applied |
 | stage-c-micro-advances.md | 1 | 8.1 | Readable (7) | PASS; revising |
 | stage-d-bank-account.md | 1 | 8.3 | Readable (7) | PASS; revising for staleness and fixes |
 | cross-compliance.md | 1 | 8.35 | Buildable (7.5) | PASS; revising |

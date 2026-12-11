@@ -16,7 +16,7 @@ gate. The plans are what we agree on before building; the decision records in
 | `_template.md` | — | — | written |
 | `stage-a-concierge-forecasts.md` | A: synthetic pilot, weekly forecasts on held-out synthetic personas | none | draft, scored (round 1). ML done (`stage-a-v0.1`); pilot not started |
 | `demo-on-railway.md` | Demo: fake customers, for showing people | none | being built |
-| `stage-b-forecast-app.md` | B: app with synthetic linked accounts | A: synthetic gates (at least 60% of shortfalls caught, at most 1 false alarm per user per month) | draft, scored (round 1) |
+| `stage-b-forecast-app.md` | B: app with synthetic linked accounts | A: synthetic gates (at least 60% of shortfalls caught, at most 1 false alarm per user per month) | draft, scored (round 1); revised 2026-12-10 against Stage A as built, for round 2 |
 | `stage-c-micro-advances.md` | C: simulated small cash advances | B: synthetic gates and 1,000+ synthetic user-months | draft, scored (round 1) |
 | `stage-d-bank-account.md` | D: account and debit card, mock-first (vendor sandboxes at most) | C: simulated advance economics work | draft, scored (round 1) |
 | `cross-fraud-and-risk.md` | All stages: threats to the deployed system and its build, the data rules the repo enforces, attack personas and their controls, how fraud controls are measured on injected attacks | — | draft, scored (round 1) |
