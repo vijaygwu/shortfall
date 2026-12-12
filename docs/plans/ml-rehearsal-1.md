@@ -172,6 +172,9 @@ running (memory read 89% free before the start); the whole-tree peak was 26.5 GB
 The pack is at `pilot/<dataset id>/pack/reading_pack.md` in the output folder, which stays
 on the laptop.
 
+**Pack read 2026-12-11**, early, by the founder: nothing wrong found. The spare day
+(2026-12-20) is not needed for it.
+
 **Step 9b: cut** (7.2). T4a reads 0.782, at or above 0.77. Draft PR #40 is closed; its
 branch is kept on GitHub, and `ml-freelance-coverage.md` stays on that branch only.
 
