@@ -1,6 +1,6 @@
 # Plan: run sheet for the first demo deploy on Railway (Sat 2026-12-19)
 
-Date: 2026-12-12 · Status: planned, waits on the `stage-a-v0.2` tag · Docs only
+Date: 2026-12-12 · Status: planned, waits on the `stage-a-v0.2` tag; decisions 1–3 made · Docs only
 
 The demo neobank (`services/demo`) goes on Railway for the first time, from the commit the
 `stage-a-v0.2` tag points at, right after the founder's yes to the tag. It worked if `web`
@@ -87,7 +87,7 @@ The app refuses to start on Railway if either secret is missing or still a local
 |---|---|
 | Tag and commit deployed | _to fill_ |
 | Preview: creates / changes / deletes | _to fill_ |
-| Public domain | _to fill_ (not committed if you want it private) |
+| Public domain | set (not recorded here: decision 3) |
 | Checks in section 6 | _to fill_ |
 | Hand-run `daily-cron` | _to fill_ |
 | Time taken | _to fill_ |
@@ -103,8 +103,8 @@ The app refuses to start on Railway if either secret is missing or still a local
       off automatic deploys in Railway's settings for both services. Due 2026-12-18.
 - [x] **2. Install the Railway CLI** **Done 2026-12-12** (5.81.1). Was: (`brew install railway`) before 2026-12-19. Yours to
       run, or mine with your OK. Due 2026-12-18.
-- [ ] **3. Who sees it.** Proposed: only people you give the shared password; the domain is
-      not written into the repo. Due 2026-12-19.
+- [x] **3. Who sees it.** **Decided 2026-12-12:** only people the founder gives the shared
+      password; the domain is not written into the repo, its PRs or its docs.
 
 ## 10. Costs
 | Item | One-time | Monthly | Source or "estimate" |
