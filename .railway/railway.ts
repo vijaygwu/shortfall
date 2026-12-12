@@ -7,7 +7,9 @@
 import { defineRailway, github, postgres, preserve, project, service, type BuildConfig } from "railway/iac";
 
 const REPO = "vijaygwu/shortfall";
-const source = github(REPO, { branch: "main" });
+// Railway deploys from `demo-live`, not `main`: merges to main never redeploy the demo.
+// The branch moves forward only when the founder OKs a deploy (docs/plans/demo-deploy.md).
+const source = github(REPO, { branch: "demo-live" });
 
 // Rebuild only when something that goes into the image changes.
 const build: BuildConfig = {

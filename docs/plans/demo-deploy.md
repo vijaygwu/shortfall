@@ -22,7 +22,7 @@ Sources: README, "Demo on Railway"; [decision 0002](../decisions/0002-demo-on-ra
 ## 2. Gate in / gate out
 - **Gate in:** the `stage-a-v0.2` tag exists (founder's yes, 2026-12-19); `main` is at the
   tagged commit; local CI (`scripts/local-ci.sh`) or GitHub CI passed on it; the Railway
-  CLI is installed; decision 1 in section 9 is made.
+  CLI is installed; `.railway/railway.ts` deploys from `demo-live` (decision 1).
 - **Gate out:** the checks in section 6 pass, and section 8 is filled in.
 
 ## 3. Checked before (2026-12-12, from `main` at `c0ff2fd`)
@@ -34,7 +34,8 @@ everyday local demo database was not touched; torn down after with `down -v`:
   "Demo — fake customers, fake money, not a real bank."
 - `shortfall-demo daily` refreshed 40 customers (9 alerts) and moved the demo date from
   Sat Dec 12 to Sun Dec 13.
-- The Railway CLI is **not installed** on the laptop yet (`railway` not found).
+- The Railway CLI was not installed. **Installed 2026-12-12:** 5.81.1 at
+  `/opt/homebrew/bin/railway`, signed in; no project linked yet (step 2).
 
 ## 4. Steps on 2026-12-19
 Who does each: **you** (the founder) for anything that signs in or holds a secret; **me**
@@ -42,7 +43,7 @@ for the rest. Every Railway change needs your OK.
 
 | # | Step | Who |
 |---|---|---|
-| 1 | Yes to the tag; tag `stage-a-v0.2` on `main`; record its commit | you, then me |
+| 1 | Yes to the tag; tag `stage-a-v0.2` on `main`; record its commit; create `demo-live` at it: `git push origin stage-a-v0.2^{commit}:refs/heads/demo-live` | you, then me |
 | 2 | `! railway login` (two-factor is on), then `! railway link`: create the project `shortfall-demo` | you |
 | 3 | `railway config plan`. It must create exactly `postgres`, `web` and `daily-cron` and delete nothing. Anything else: stop | me, shown to you |
 | 4 | `railway config apply`, after your OK | me, with your OK |
@@ -56,6 +57,8 @@ The app refuses to start on Railway if either secret is missing or still a local
 (`demo`, `dev-only-not-secret`), so a failed start after step 6 most likely means step 5.
 
 ## 5. What stays off
+- **Deploys from `main`.** Railway watches `demo-live` only. A later deploy is: your OK,
+  then `git push origin <commit>:demo-live` (a fast-forward), then the checks in section 6.
 - **Plan on PR, apply on merge** (README step 5): `RAILWAY_IAC_ENABLED` stays unset and no
   `RAILWAY_TOKEN` goes into GitHub (Stage B plan, section 9: not until an approval-gated
   environment exists). GitHub Actions is blocked on billing anyway.
@@ -90,7 +93,7 @@ The app refuses to start on Railway if either secret is missing or still a local
 | Time taken | _to fill_ |
 
 ## 9. Decisions needed from you
-- [ ] **1. What Railway deploys after the tag.** `.railway/railway.ts` points both services
+- [x] **1. What Railway deploys after the tag.** **Decided 2026-12-12: `demo-live`.** Was: `.railway/railway.ts` points both services
       at `main` (`github(REPO, { branch: "main" })`), and Railway redeploys on every push
       that touches `ml/src`, `services/demo/src`, the Dockerfile or the lock file. After
       the freeze ends, an auto-merged PR would then redeploy the demo without your OK.
@@ -98,7 +101,7 @@ The app refuses to start on Railway if either secret is missing or still a local
       moves forward when you OK a deploy. A one-line change to `.railway/railway.ts`
       (not frozen), with its own PR before 2026-12-19. Alternative: keep `main` and turn
       off automatic deploys in Railway's settings for both services. Due 2026-12-18.
-- [ ] **2. Install the Railway CLI** (`brew install railway`) before 2026-12-19. Yours to
+- [x] **2. Install the Railway CLI** **Done 2026-12-12** (5.81.1). Was: (`brew install railway`) before 2026-12-19. Yours to
       run, or mine with your OK. Due 2026-12-18.
 - [ ] **3. Who sees it.** Proposed: only people you give the shared password; the domain is
       not written into the repo. Due 2026-12-19.
