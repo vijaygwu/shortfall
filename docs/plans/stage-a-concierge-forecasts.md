@@ -939,7 +939,7 @@ and the first two parts of 11.
   $814) in place of a dollar cut. Due 2026-12-10. **Re-measured 2026-12-10** on main after steps 9a and 8: freelance mean error on the
   standard set is $801, under the $814 guard, so T4b passes.
 - [x] **8.** **Decided 2026-12-10:** as proposed. Read the pack on 2026-12-18: 28 participants, about 75 minutes (proposed;
-  cross-ml-platform.md, decision 6, covers the 28 statements). Due 2026-12-17.
+  cross-ml-platform.md, decision 6, covers the 28 statements). Due 2026-12-17. **Read 2026-12-11**, early, from rehearsal 1's panel: nothing wrong found.
 - [x] **9.** **Decided 2026-12-10:** about 4 hours, not 9.25: auto-merge under the written bar replaces the 15 reviews, and the compliance decisions are made. That leaves the pack (75 minutes, 2026-12-18), three checkpoints (about 1 hour: after rehearsal 1, after the pack, before the gate), the seed and the review (about 1 hour, 2026-12-21/22) and 30–45 minutes of slack. `main` requires passing CI (test, demo, docker, railway-config) and no review, since the owner cannot approve their own pull requests. GitHub refuses branch protection on a private repository without GitHub Pro, so until then the rule is kept by the merge rule, not by GitHub. Was: confirm about 9.25 hours between 2026-12-09 and 2026-12-22 for this plan's 15
   reviews. The cross files' own steps add up to three more pull requests before the review
   (cross-compliance.md, steps 1 and 3; cross-fraud-and-risk.md, step 1).

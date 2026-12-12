@@ -312,6 +312,7 @@ another rehearsal runs. See section 13.
   participants, the first 4 of each income type by id (`ml-rehearsal-1.md`, 10.2). A wrong
   line found there uses the spare day (stage A plan, section 10, "where this is tight").
   Rehearsal 2's own pack is kept until the review, for comparison only.
+  **Read 2026-12-11**, early, by the founder: nothing wrong found.
 - **Go** leads to the tag on 2026-12-19, cut from `main`. Record rehearsal 2's commit so the
   tag can be compared with it: `git diff --stat <rehearsal 2 commit> stage-a-v0.2 -- ml/`
   should print nothing.
