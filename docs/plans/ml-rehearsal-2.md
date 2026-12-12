@@ -305,6 +305,10 @@ A fix merged after rehearsal 2 goes into the tag without a gate-size run of its 
 another rehearsal runs. See section 13.
 
 ### 10.2 Checkpoint 3 (2026-12-18)
+**Go, decided 2026-12-11** by the founder, early: both rehearsals read CONTINUE, step 9b is
+cut and the pack was read with nothing wrong found. Rehearsal 2's commit, for the tag
+comparison below, is `400d6d5`. The tag still needs the founder's yes on 2026-12-19.
+
 - **Go or no-go for the freeze.** The founder decides, on rehearsal 1's and rehearsal 2's
   tables side by side, with step 9b recorded in or out.
 - **The pack.** The founder reads the reading pack (75 minutes) built from rehearsal 1's
