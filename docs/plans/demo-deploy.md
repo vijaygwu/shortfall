@@ -34,7 +34,8 @@ everyday local demo database was not touched; torn down after with `down -v`:
   "Demo — fake customers, fake money, not a real bank."
 - `shortfall-demo daily` refreshed 40 customers (9 alerts) and moved the demo date from
   Sat Dec 12 to Sun Dec 13.
-- The Railway CLI is **not installed** on the laptop yet (`railway` not found).
+- The Railway CLI was not installed. **Installed 2026-12-12:** 5.81.1 at
+  `/opt/homebrew/bin/railway`, signed in; no project linked yet (step 2).
 
 ## 4. Steps on 2026-12-19
 Who does each: **you** (the founder) for anything that signs in or holds a secret; **me**

@@ -159,7 +159,9 @@ development default; Railway never reads it.
 
 Railway is configured as code in [`.railway/railway.ts`](.railway/railway.ts)
 (Railway Infrastructure as Code): one Postgres database and two services built from
-the repo's `Dockerfile` (Railway builds its last stage, `runtime`).
+the repo's `Dockerfile` (Railway builds its last stage, `runtime`). Both services deploy
+from the branch `demo-live`, not `main`, so a merge never redeploys the demo; the branch
+is moved forward only when a deploy is approved (`git push origin <commit>:demo-live`).
 
 | Resource | What it does |
 |---|---|
