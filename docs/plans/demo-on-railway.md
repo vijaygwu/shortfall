@@ -1,6 +1,7 @@
 # Plan: Demo neobank on Railway
 
-Date: 2026-12-08 · Status: in progress (branches `demo/foundation`, `demo/jobs`, `demo/web`, `demo/infra`)
+Date: 2026-12-08 · Status: built and on `main` (PR #2); not deployed yet. First deploy planned
+for 2026-12-19, after the `stage-a-v0.2` tag: [demo-deploy.md](demo-deploy.md)
 
 ## What it is
 A banking app that works well on phones, shown to people with a shared password. Every page
