@@ -818,7 +818,7 @@ approve it.
 | Tue 12-15 | Pull requests for 8, 9a, 10: merged early (8: PR #17, 2026-12-09; 9a: PR #14, 2026-12-09; 10: PR #24, 2026-12-10). Steps 9b and 11 start; 11 merged early (PR #25, 2026-12-10) | — | — |
 | Wed 12-16 | Rehearsal 1 (me): the report and the replay on seed 11 at 12,000 accounts. Run sheet: [ml-rehearsal-1.md](ml-rehearsal-1.md) | Review 8, 9a, 10 | **2.** Every test has a number at gate size. Step 8 is in or out of the freeze |
 | Thu 12-17 | Fixes from rehearsal 1. Pull requests for 9b, 11, 12; 11 and 12 merged early (11: PR #25, 2026-12-10; 12: PR #23, 2026-12-10). The pack is built | — | — |
-| Fri 12-18 | Rehearsal 2 (me): the gate command with `--rehearsal`, on seed 12 at 12,000 accounts | Review 9b, 11, 12. Read the pack (75 minutes) | **3.** Go or no-go for the freeze. Step 9b is in or out |
+| Fri 12-18 | Rehearsal 2 (me): the gate command with `--rehearsal`, on seed 12 at 12,000 accounts | Review 9b, 11, 12. Read the pack (75 minutes) | **3.** Go or no-go for the freeze. Step 9b is in or out. **Go, decided 2026-12-11; 9b cut** |
 | Sat 12-19 | Tag `stage-a-v0.2` (me). CI green | Approve the tag (10 minutes) | Freeze |
 | Sun 12-20 | Spare day. Nothing planned | — | — |
 | Mon 12-21 | The gate command, run once with your seed (me). The security review (section 9). Step 13 drafted | Pick the seed | The gate table |
